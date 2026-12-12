@@ -49,3 +49,22 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(self.server.review, "browser_opened")
         self.assertEqual(self.post("confirm-browser-check"), 200)
         self.assertEqual(self.server.review, "confirmed")
+
+    def test_harran_stays_disabled_without_local_source_and_requires_explicit_approval(self):
+        self.state = "waiting"
+        body = '{"profile":"harran.edu.tr","approved":true}'
+        self.assertEqual(self.post("start-harran-source", body=body), 404)
+        fixture = SimpleNamespace(state="waiting")
+        def start():
+            if fixture.state != "waiting":
+                return False
+            fixture.state = "running"
+            return True
+        fixture.start = start
+        fixture.snapshot = lambda: fixture.state
+        self.server.harran_source = fixture
+        self.assertEqual(self.post("start-harran-source", body=body, paired=False), 403)
+        self.assertEqual(self.post("start-harran-source", body='{"profile":"harran.edu.tr","approved":false}'), 422)
+        self.assertEqual(self.post("start-harran-source", body='{"profile":"example.edu","approved":true}'), 422)
+        self.assertEqual(self.post("start-harran-source", body=body), 202)
+        self.assertEqual(self.post("start-harran-source", body=body), 409)

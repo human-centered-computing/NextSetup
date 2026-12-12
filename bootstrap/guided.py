@@ -1,4 +1,5 @@
-"""Paired, local-only Default pilot. Never exposed by the public planner."""
+"""Paired, local-only installer. Never exposed by the public planner."""
+import subprocess
 import io
 import ipaddress
 import json
@@ -9,6 +10,7 @@ import sys
 import argparse
 import tempfile
 from http.server import HTTPServer
+from harran_source import HarranSource, PROFILE as HARRAN
 from urllib.parse import urlsplit, parse_qs
 
 from session import ROOT, Handler, command, environment, require_local_docker
@@ -56,7 +58,12 @@ class GuidedHandler(Handler):
             profiles = values.get("profile", [])
             if set(values) != {"profile"} or len(profiles) != 1 or not DOMAIN.fullmatch(profiles[0]):
                 return self.respond(422, {"error": "INVALID_PROFILE"})
-            self.respond(200, {"readiness": self.server.institution_preflight(profiles[0]), "canStart": False})
+            source = getattr(self.server, "harran_source", None)
+            if source is not None and profiles[0] == HARRAN:
+                self.respond(200, {"readiness": "LOCAL_SOURCE_PREVIEW", "canStart": True,
+                                   "harranSourceState": source.snapshot()})
+            else:
+                self.respond(200, {"readiness": self.server.institution_preflight(profiles[0]), "canStart": False})
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 state = self.server.gate.state()
@@ -75,6 +82,23 @@ class GuidedHandler(Handler):
         if not self._host() or self.headers.get("Origin") != origin or not self._paired():
             self.respond(403, {})
             return
+        if self.path == "/api/start-harran-source":
+            source = getattr(self.server, "harran_source", None)
+            if source is None:
+                return self.respond(404, {})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 128 or self.headers.get_content_type() != "application/json":
+                    raise ValueError
+                approved = json.loads(self.rfile.read(length))
+                if (not isinstance(approved, dict) or set(approved) != {"profile", "approved"}
+                        or approved["profile"] != HARRAN or approved["approved"] is not True):
+                    raise ValueError
+            except (ValueError, UnicodeError):
+                return self.respond(422, {})
+            if self.server.gate.state() != "waiting" or not source.start():
+                return self.respond(409, {})
+            return self.respond(202, {"harranSourceState": "running"})
         if self.path in {"/api/open-pilot", "/api/confirm-browser-check"}:
             if (self.headers.get("Content-Length") != "2" or self.rfile.read(2) != b"{}"):
                 self.respond(422, {})
@@ -106,7 +130,8 @@ class GuidedHandler(Handler):
                 raise ValueError
             raw = self.rfile.read(length).decode("utf-8")
             if self.path == "/api/start":
-                if self.server.gate.state() != "waiting":
+                source = getattr(self.server, "harran_source", None)
+                if self.server.gate.state() != "waiting" or (source is not None and source.snapshot() != "waiting"):
                     self.respond(409, {})
                     return
                 data = json.loads(raw)
@@ -152,7 +177,11 @@ def available_pilot_network(env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-catalog", type=Path, help="Private catalog fixture for an isolated local test")
+    parser.add_argument("--harran-local-config", type=Path, help="Opt-in: clean, reviewed private NextConfig checkout")
+    parser.add_argument("--harran-local-design", type=Path, help="Opt-in: clean NextDesign source checkout")
     args = parser.parse_args()
+    if bool(args.harran_local_config) != bool(args.harran_local_design):
+        parser.error("Harran development preview requires both reviewed source checkouts")
     env = environment()
     require_local_docker(env)
     os.umask(0o077)
@@ -182,6 +211,11 @@ def main():
                     stdout=log, stderr=log, timeout=600)
             pilot_domain = domain
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
+        if args.harran_local_config:
+            try:
+                server.harran_source = HarranSource(args.harran_local_config, args.harran_local_design, directory / "harran-source")
+            except (OSError, ValueError, subprocess.SubprocessError):
+                parser.error("Harran development preview requires a fresh, reviewed source checkout")
         server.gate = StageGate(landing, core, directory)
         server.institution_preflight = lambda profile: institution_preflight(profile, env, resolve_institution)
         server.progress = InstallProgress(directory / "core.log", project)
