@@ -163,11 +163,41 @@ const institutionNextHelp={
   en:{NEXTCONFIG_UNAVAILABLE:"Sign in to GitHub CLI on this computer using an account that can read NextConfig, then return to profiles and select Harran again. Do not paste access tokens here.", PACKAGE_MISSING:"No local change is needed. Wait until the reviewed Harran package is published; retrying or editing DNS will not fix this.",PACKAGE_INVALID:"No services started. Ask the release maintainer to correct the package before retrying.",PACKAGE_INCOMPLETE:"No services started. Missing images must be published in GitHub first.",RUNTIME_NOT_VERIFIED:"Wait for the verified installation release. Keep the existing Docker services and network settings unchanged."},
   tr:{NEXTCONFIG_UNAVAILABLE:"Bu bilgisayarda NextConfig okuma yetkisi olan hesabınızla GitHub CLI’da oturum açın. Ardından profil seçimine dönüp Harran’ı yeniden seçin. Erişim anahtarını buraya yapıştırmayın.",PACKAGE_MISSING:"Bilgisayarınızda değişiklik gerekmiyor. Doğrulanmış Harran paketi yayımlanana kadar bekleyin; DNS değiştirmek veya tekrar denemek bu eksiği gidermez.",PACKAGE_INVALID:"Hiçbir servis başlamadı. Yeniden denemeden önce paket sorumlusunun paketi düzeltmesi gerekiyor.",PACKAGE_INCOMPLETE:"Hiçbir servis başlamadı. Eksik imajlar önce GitHub’da yayımlanmalı.",RUNTIME_NOT_VERIFIED:"Doğrulanmış kurulumu bekleyin. Mevcut Docker servislerini veya ağ ayarlarını değiştirmeyin."}
 };
-let lastReadiness=null;
+let lastReadiness=null, harranSourceState="waiting", harranSourceEnabled=false;
+const harranSourceLabels={
+ en:{ready:"Development only: start fresh local Harran services from reviewed code. Existing services are not replaced.",start:"Start local Harran source test",monitor:"Open NextMonitor",running:"Preparing and testing local services…",port_occupied:"An existing service is using local port 80 or 443. Nothing was replaced.",local_hosts_required:"Point the Harran portal and identity names to this computer, then restart the wizard.",browser_review_pending:"Core services responded. Now verify sign-in and NextMonitor in your browser.",failed:"The source installation did not complete. Existing services were not replaced."},
+ tr:{ready:"Yalnızca geliştirme: incelenmiş kaynak koddan temiz Harran kurulumu. Mevcut servisler değiştirilmez.",start:"Yerel Harran kaynak denemesini başlat",monitor:"NextMonitor’u aç",running:"Yerel servisler hazırlanıyor ve doğrulanıyor…",port_occupied:"Yerel 80 veya 443 portu kullanımda. Mevcut servis değiştirilmedi.",local_hosts_required:"Harran portal ve giriş adreslerini bu bilgisayara eşleyip sihirbazı yeniden başlatın.",browser_review_pending:"Çekirdek servisler yanıt verdi. Tarayıcıda girişi ve NextMonitor’u doğrulayın.",failed:"Kaynak kurulumu tamamlanmadı. Mevcut servisler değiştirilmedi."}
+};
+function renderHarranSource(){
+ const words=harranSourceLabels[language()]||harranSourceLabels.en;
+ const active=harranSourceEnabled&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
+ el("harran-source-start").hidden=!active;
+ el("harran-source-start").disabled=harranSourceState!=="waiting";
+ el("harran-source-start").textContent=words.start;
+ el("harran-source-status").textContent=active?(words[harranSourceState]||words.ready):"";
+ el("harran-source-monitor").hidden=!active||harranSourceState!=="browser_review_pending";
+ el("harran-source-monitor").textContent=words.monitor;
+}
+el("harran-source-start").onclick=async()=>{
+ if(!harranSourceEnabled||reviewedDomain!=="harran.edu.tr"||installTarget()!=="local"||harranSourceState!=="waiting")return;
+ harranSourceState="running";renderHarranSource();
+ try{
+  await json("/api/start-harran-source",{profile:"harran.edu.tr",approved:true});
+  const poll=async()=>{
+   try{
+    const result=await json("/api/institution-preflight?profile=harran.edu.tr");
+    harranSourceState=result.harranSourceState||"failed";renderHarranSource();
+    if(harranSourceState==="running")setTimeout(poll,3000);
+   }catch{harranSourceState="failed";renderHarranSource();}
+  };
+  setTimeout(poll,3000);
+ }catch{harranSourceState="failed";renderHarranSource();}
+};
 function renderInstitutionReadiness(){
+  renderHarranSource();
   if(!lastReadiness)return;
   const lang=language(), messages=readinessMessages[lang] || readinessMessages.en;
-  el("institution-readiness").textContent=messages[lastReadiness] || messages.PACKAGE_INVALID;
+  el("institution-readiness").textContent=lastReadiness==="LOCAL_SOURCE_PREVIEW"?"":messages[lastReadiness] || messages.PACKAGE_INVALID;
   el("institution-next-help").textContent=(institutionNextHelp[lang]||institutionNextHelp.en)[lastReadiness] || "";
 }
 const readinessMessages = {
@@ -200,7 +230,14 @@ async function checkInstitution(profile){
     }
   };
   show("CHECKING");
-  try { show((await json("/api/institution-preflight?profile="+encodeURIComponent(profile))).readiness); }
+  try {
+    const result=await json("/api/institution-preflight?profile="+encodeURIComponent(profile));
+    if(request===readinessRequest&&profile===reviewedDomain){
+      harranSourceEnabled=result.canStart===true&&result.readiness==="LOCAL_SOURCE_PREVIEW";
+      harranSourceState=result.harranSourceState||"waiting";
+      show(result.readiness);
+    }
+  }
   catch { show("NEXTCONFIG_UNAVAILABLE"); }
 }
 async function loadCatalog(){
