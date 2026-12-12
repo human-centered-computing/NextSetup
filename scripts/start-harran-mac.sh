@@ -3,6 +3,14 @@
 set -euo pipefail
 umask 077
 root="$(cd "$(dirname "$0")/.." && pwd)"
+prepare_only=0
+if [[ "${1:-}" == "--prepare-only" && "$#" == 2 ]]; then
+  prepare_only=1
+  workspace="$2"
+  mkdir -m 0700 "$workspace"
+elif [[ "$#" != 0 ]]; then
+  echo "Unsupported Harran launcher arguments." >&2; exit 2
+fi
 [[ "$(uname -s)" == Darwin ]] || { echo "This Harran preview is for macOS."; exit 2; }
 for tool in git gh docker python3; do
   command -v "$tool" >/dev/null || { echo "$tool is required for the Harran preview."; exit 2; }
@@ -28,7 +36,9 @@ assert re.fullmatch("[a-f0-9]{40}", pin)
 print(pin)
 PY
 )"
-workspace="$(mktemp -d "${TMPDIR:-/tmp}/nextsetup-harran-mac.XXXXXX")"
+if [[ "$prepare_only" == 0 ]]; then
+  workspace="$(mktemp -d "${TMPDIR:-/tmp}/nextsetup-harran-mac.XXXXXX")"
+fi
 checkout() {
   local repo="$1" revision="$2" destination="$3"
   git init -q "$destination"
@@ -62,6 +72,9 @@ PY
 )"
 echo "Fetching the reviewed NextDesign source from GitHub…"
 checkout https://github.com/human-centered-computing/nextdesign.git "$design_pin" "$workspace/design"
+if [[ "$prepare_only" == 1 ]]; then
+  exit 0
+fi
 tls=()
 if [[ -n "${HARRAN_TRUSTED_TLS_DIR:-}" ]]; then tls=(--harran-local-tls "$HARRAN_TRUSTED_TLS_DIR"); fi
 cd "$root"

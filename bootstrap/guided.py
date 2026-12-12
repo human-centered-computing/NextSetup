@@ -10,7 +10,7 @@ import sys
 import argparse
 import tempfile
 from http.server import HTTPServer
-from harran_source import HarranSource, PROFILE as HARRAN
+from harran_source import HarranSource, LazyHarranSource, PROFILE as HARRAN
 from urllib.parse import urlsplit, parse_qs
 
 from session import ROOT, Handler, command, environment, require_local_docker
@@ -59,6 +59,8 @@ class GuidedHandler(Handler):
             if set(values) != {"profile"} or len(profiles) != 1 or not DOMAIN.fullmatch(profiles[0]):
                 return self.respond(422, {"error": "INVALID_PROFILE"})
             source = getattr(self.server, "harran_source", None)
+            if isinstance(source, LazyHarranSource) and profiles[0] == HARRAN and not source.available():
+                return self.respond(200, {"readiness": "NEXTCONFIG_UNAVAILABLE", "canStart": False})
             if source is not None and profiles[0] == HARRAN:
                 self.respond(200, {"readiness": "LOCAL_SOURCE_PREVIEW", "canStart": True,
                                    "harranSourceState": source.snapshot()})
@@ -219,6 +221,9 @@ def main():
                 server.harran_source = HarranSource(args.harran_local_config, args.harran_local_design, directory / "harran-source", tls=args.harran_local_tls)
             except (OSError, ValueError, subprocess.SubprocessError):
                 parser.error("Harran development preview requires a fresh, reviewed source checkout")
+        elif sys.platform == "darwin":
+            configured_tls = os.environ.get("HARRAN_TRUSTED_TLS_DIR")
+            server.harran_source = LazyHarranSource(ROOT, directory, Path(configured_tls) if configured_tls else None)
         server.gate = StageGate(landing, core, directory)
         server.institution_preflight = lambda profile: institution_preflight(profile, env, resolve_institution)
         server.progress = InstallProgress(directory / "core.log", project)
