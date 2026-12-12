@@ -17,6 +17,7 @@ network_cidr=
 non_interactive=false
 test_mode=false
 with_stage1=false
+operator_stdin=false
 test_project=
 explicit_state=
 explicit_cert=
@@ -42,6 +43,7 @@ while (( $# )); do
     -h|--help) usage; exit 0;;
     --test) test_mode=true; shift; continue;;
     --with-stage1) with_stage1=true; shift; continue;;
+    --operator-stdin) operator_stdin=true; shift; continue;;
     --non-interactive) non_interactive=true; shift; continue;;
     --profile|--domain|--state|--cert|--key|--listen-ip|--nextconfig|--ca-file|--network-cidr|--test-project)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $option" >&2; exit 2; }
@@ -82,6 +84,11 @@ fi
 
 if [[ "$with_stage1" == true && ( "$test_mode" != true || -z "$test_project" || -z "$network_cidr" ) ]]; then
   echo "Stage 1 requires a fresh named test project and explicit private network CIDR." >&2
+  exit 2
+fi
+
+if [[ "$operator_stdin" == true && "$with_stage1" != true ]]; then
+  echo "Initial operator enrollment requires a fresh Stage 1 test." >&2
   exit 2
 fi
 
@@ -154,6 +161,7 @@ if [[ "$profile" == default ]]; then
   if [[ -n "$network_cidr" ]]; then options+=(--network-cidr "$network_cidr"); fi
   if [[ -n "$listen_ip" ]]; then options+=(--listen-ip "$listen_ip"); fi
   if [[ "$with_stage1" == true ]]; then options+=(--stage1); fi
+  if [[ "$operator_stdin" == true ]]; then options+=(--operator-stdin); fi
   NEXTLIFE_SETUP_PROJECT="$project" exec bash "$entry" "${options[@]}"
 fi
 
