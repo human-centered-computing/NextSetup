@@ -1,5 +1,6 @@
 """Opt-in, pinned Harran development installation. Not an image release."""
 import os
+from pathlib import Path
 import subprocess
 import sys
 import threading
@@ -57,6 +58,7 @@ class HarranSource:
                      "--apply", "--nextdesign", str(self.design), "--output", str(self.evidence),
                      *(["--reuse-local-tls", str(self.tls)] if self.tls else [])],
                     cwd=self.config, stdin=subprocess.DEVNULL, stdout=log, stderr=log, timeout=7200,
+                    env=getattr(self, "source_environment", None),
                 )
             with self.evidence.parent.joinpath("harran-source.log").open() as log:
                 markers = log.read(200_000).splitlines()
@@ -71,3 +73,61 @@ class HarranSource:
         finally:
             with self.lock:
                 self.state = outcome
+
+
+
+class LazyHarranSource(HarranSource):
+    """The normal Mac wizard prepares private sources only after Harran approval."""
+
+    def __init__(self, installer_root, state_dir, tls=None):
+        self.root = installer_root
+        self.workspace = state_dir / "harran-reviewed-sources"
+        self.config = self.workspace / "config"
+        self.design = self.workspace / "design"
+        self.evidence = state_dir / "harran-source"
+        self.tls = tls
+        self.lock = threading.Lock()
+        self.state = "waiting"
+        self.access_granted = False
+
+    def available(self):
+        if self.access_granted:
+            return True
+        try:
+            probe = subprocess.run(
+                ["gh", "api", "--hostname", "github.com", "/repos/human-centered-computing/nextconfig",
+                 "--jq", ".full_name"],
+                text=True, capture_output=True, timeout=6, stdin=subprocess.DEVNULL,
+            )
+            self.access_granted = (probe.returncode == 0 and
+                                   probe.stdout.strip().lower() == "human-centered-computing/nextconfig")
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return self.access_granted
+
+    def start(self):
+        return self.available() and super().start()
+
+    def _run(self):
+        try:
+            with (self.evidence.parent / "harran-source-preparation.log").open("wb") as log:
+                os.chmod(log.name, 0o600)
+                result = subprocess.run(
+                    ["bash", str(self.root / "scripts/start-harran-mac.sh"), "--prepare-only", str(self.workspace)],
+                    cwd=self.root, stdin=subprocess.DEVNULL, stdout=log, stderr=log, timeout=1800,
+                )
+            if result.returncode:
+                raise ValueError("Source preparation did not complete")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            with self.lock:
+                self.state = "failed"
+            return
+        # The shell helper's Git settings apply only to its subprocess. The approved
+        # project source may use SSH URLs, so use the user's GitHub CLI HTTPS helper
+        # for the subsequent pinned source fetch too, without editing their Git config.
+        self.source_environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "4",
+            "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": "",
+            "GIT_CONFIG_KEY_1": "credential.https://github.com.helper", "GIT_CONFIG_VALUE_1": "!gh auth git-credential",
+            "GIT_CONFIG_KEY_2": "url.https://github.com/.insteadOf", "GIT_CONFIG_VALUE_2": "git@github.com:",
+            "GIT_CONFIG_KEY_3": "protocol.file.allow", "GIT_CONFIG_VALUE_3": "never"}
+        super()._run()
