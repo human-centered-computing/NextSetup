@@ -27,7 +27,8 @@ class ProfileCatalogTests(unittest.TestCase):
                 self.assertEqual(result["defaultCountry"], "tr")
                 self.assertEqual(result["countries"][1], {"id": "de", "name": country_name})
                 self.assertEqual({p["domain"]: p["country"] for p in result["profiles"]},
-                                 {"harran.edu.tr": "tr", "sanliurfa.bel.tr": "tr", "hs-rm.de": "de"})
+                                 {"harran.edu.tr": "tr", "sanliurfa.bel.tr": "tr", "hs-rm.de": "de",
+                                  "hacettepe.edu.tr": "tr", "siverek.bel.tr": "tr"})
                 self.assertTrue(all(set(p) == {"domain", "country", "name", "description"} for p in result["profiles"]))
 
     def test_unknown_country_id_fails_instead_of_leaking_an_unfiltered_profile(self):
