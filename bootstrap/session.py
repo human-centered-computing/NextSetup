@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 ROOT = Path(__file__).resolve().parents[1]
 SETUP_COMPOSE = ROOT / "bootstrap" / "compose.yaml"
 PLAN = {"profile": "default", "domain": "example.test", "confirm": True}
-BOOTSTRAP_PROJECT = "test-nextsetup-bootstrap"
+STAGE1_NETWORK = "10.203.242.0/24"
 
 def environment():
     return {k:v for k,v in os.environ.items() if not k.startswith(("NEXTLIFE_", "COMPOSE_"))
@@ -136,11 +136,12 @@ def main():
     env = environment()
     require_local_docker(env)
     # Nothing existing is adopted, replaced, or stopped by this session.
-    owner = command(["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={BOOTSTRAP_PROJECT}"],
+    bootstrap_project = "test-nextsetup-local-" + secrets.token_hex(6)
+    owner = command(["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={bootstrap_project}"],
                     env, capture_output=True, text=True).stdout.strip()
     if owner:
         raise SystemExit("Bu makinede başka bir NextSetup oturumu var. Onu bu komut değiştirmez.")
-    compose = ["docker", "compose", "-f", str(SETUP_COMPOSE), "-p", BOOTSTRAP_PROJECT]
+    compose = ["docker", "compose", "-f", str(SETUP_COMPOSE), "-p", bootstrap_project]
     command(compose + ["up", "-d", "--no-build"], env, timeout=180)
     owner = command(compose + ["ps", "-q", "setup"], env, capture_output=True, text=True).stdout.strip()
     if not owner or "\n" in owner:
@@ -156,7 +157,8 @@ def main():
                      "-addext","subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
                      env, stdout=log, stderr=log, timeout=20, umask=0o077)
             command(["bash","scripts/setup.sh","--profile","default","--non-interactive","--domain",
-                     "example.test","--test","--test-project",pilot_project,"--listen-ip","127.0.0.1","--state",str(state),
+                     "example.test","--test","--with-stage1","--network-cidr",STAGE1_NETWORK,
+                     "--test-project",pilot_project,"--listen-ip","127.0.0.1","--state",str(state),
                      "--ca-file",str(cert),"--cert",str(cert),"--key",str(key)],
                      env, stdout=log, stderr=log, timeout=600, umask=0o077)
         current = command(compose + ["ps","-q","setup"], env, capture_output=True, text=True).stdout.strip()
