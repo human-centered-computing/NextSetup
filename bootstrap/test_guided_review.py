@@ -4,6 +4,7 @@ from http.server import HTTPServer
 from types import SimpleNamespace
 import threading
 import unittest
+from unittest.mock import patch
 
 from guided import GuidedHandler
 
@@ -87,6 +88,14 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(self.approved, [])
         self.assertEqual(self.post("start", body=json.dumps({**base, "modulePlan": self.approval(plan)})), 202)
         self.assertEqual(set(self.approved[0]), {"NextLife","NextDesign","NextID","NextRole","NextLog"})
+
+    def test_supporting_catalog_entries_do_not_appear_as_modules(self):
+        from module_plan import CATALOG
+        with patch.dict(CATALOG, {"modules": CATALOG["modules"] + ["Docker", "PostgreSQL", "Caddy"]}):
+            for target in ("local", "remote"):
+                rows = self.get_plan(target=target)[1]["modules"]
+                self.assertTrue(all(row["id"].startswith("Next") for row in rows))
+                self.assertTrue(any(row["id"] == "NextSupport" for row in rows))
 
     def test_cannot_launch_or_confirm_early_or_without_pairing(self):
         self.assertEqual(self.post("open-pilot"), 409)

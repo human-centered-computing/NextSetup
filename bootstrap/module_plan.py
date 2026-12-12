@@ -26,7 +26,7 @@ def plan(target, profile, *, harran_available=False):
     runnable = target == "local" and (profile == "default" or (profile == HARRAN and harran_available))
     mode = ("harran_source_preview" if profile == HARRAN else "default_local_preview") if runnable else "review_only"
     rows = []
-    for name in sorted(set(CATALOG["modules"]) | UNMAPPED):
+    for name in sorted({name for name in CATALOG["modules"] if name.startswith("Next")} | UNMAPPED):
         required = name in STANDARD or name in BUNDLED
         available = runnable and name in STARTABLE
         if available:
