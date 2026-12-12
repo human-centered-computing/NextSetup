@@ -90,15 +90,17 @@ class GuidedHandler(Handler):
                 return self.respond(404, {})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 128 or self.headers.get_content_type() != "application/json":
+                if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
                     raise ValueError
                 approved = json.loads(self.rfile.read(length))
-                if (not isinstance(approved, dict) or set(approved) != {"profile", "approved"}
+                if (not isinstance(approved, dict) or set(approved) != {"profile", "approved", "username", "password"}
                         or approved["profile"] != HARRAN or approved["approved"] is not True):
                     raise ValueError
+                username, credential = read_operator(io.StringIO(json.dumps({"username": approved["username"], "password": approved["password"]})))
+                credentials = {"username": username, "credential": credential}
             except (ValueError, UnicodeError):
                 return self.respond(422, {})
-            if self.server.gate.state() != "waiting" or not source.start():
+            if self.server.gate.state() != "waiting" or not source.start(credentials):
                 return self.respond(409, {})
             return self.respond(202, {"harranSourceState": "running"})
         if self.path in {"/api/open-pilot", "/api/confirm-browser-check"}:

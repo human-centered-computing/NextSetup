@@ -64,6 +64,7 @@ function buildAISetupCommand(context = {}) {
     "https://github.com/human-centered-computing/nexthumanai/blob/main/Modules/NextSetup/README.md",
     ...(choices.length ? ["Already selected:", ...choices] : []),
     "Read the module and current official NextSetup release. Ask only for missing target (this computer or a remote server), profile and supported configuration choices. Honor the selections above unless I change them.",
+    ...([0,1,2,3,4].includes(context.step) ? ["Setup step index: " + context.step + " (0 is profile selection)."] : []),
     "Show the exact proposed commands and effects before I approve them. Only proceed with a validated installation path after my approval. If you cannot access the machine, give me the supported commands and wait for the results.",
     "At the end, show verified work, the prioritized next actions, blockers and any approvals needed. Never ask me to paste passwords, tokens, private setup links or raw logs."
   ].join("\n");
@@ -73,13 +74,13 @@ function buildLocalHttpsCommand(locale) {
   const language = supported.has(locale) ? locale : "en";
   const guide = "https://github.com/human-centered-computing/nexthumanai/blob/main/Modules/NextSetup/README.md";
   return language === "tr" ? [
-    "NextHome: Bu bilgisayardaki NextLife yerel HTTPS sorununu teşhis et.",
+    "NextHumanAI: Bu bilgisayardaki NextLife yerel HTTPS sorununu teşhis et.",
     "NextSetup rehberi: " + guide,
     "İşletim sistemini, tarayıcıyı ve hata kodunu yalnızca eksikse sor. Önce Docker servisini ve 80/443 portlarını, adresin bu bilgisayara çözümlenmesini, sertifikanın alan adı, geçerlilik ve güven durumunu salt okunur olarak ayrı ayrı denetle.",
     "Değişiklik gerekiyorsa tam olarak neyin değişeceğini ve nasıl geri alınacağını göster; onayımı almadan uygulama. Yalnız doğrulanmış yerel sertifikayı kullan. HTTPS doğrulamasını kapatma, canlı DNS'e veya uzak sistemlere dokunma.",
     "Bu bilgisayara erişimin yoksa güvenli adımları ver. Onarım sonrası hem NextLife hem NextID'yi tarayıcıda doğrula; test etmediğin şeyi başarılı gösterme. Parola, özel anahtar, oturum bağlantısı veya ham kayıt isteme."
   ].join("\n") : [
-    "NextHome: Diagnose NextLife's local HTTPS problem on this computer. Reply in language: " + language,
+    "NextHumanAI: Diagnose NextLife's local HTTPS problem on this computer. Reply in language: " + language,
     "NextSetup guide: " + guide,
     "Ask for the OS, browser and error code only if missing. First check Docker, ports 80/443, loopback host resolution, and certificate names, expiry and trust separately, read-only.",
     "Before changing anything show the exact scope and undo steps and obtain my approval. Trust only the verified local certificate; do not disable TLS checks, change public DNS or act on remote systems.",

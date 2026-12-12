@@ -52,10 +52,13 @@ class ReviewGateTest(unittest.TestCase):
 
     def test_harran_stays_disabled_without_local_source_and_requires_explicit_approval(self):
         self.state = "waiting"
-        body = '{"profile":"harran.edu.tr","approved":true}'
+        body = '{"profile":"harran.edu.tr","approved":true,"username":"local-operator","password":"Fixture-long-pass!89"}'
         self.assertEqual(self.post("start-harran-source", body=body), 404)
         fixture = SimpleNamespace(state="waiting")
-        def start():
+        def start(credentials):
+            self.assertEqual(credentials["username"], "local-operator")
+            self.assertEqual(credentials["credential"]["type"], "password")
+            self.assertNotIn("password", credentials)
             if fixture.state != "waiting":
                 return False
             fixture.state = "running"
