@@ -84,7 +84,7 @@ el("country").addEventListener("change",()=>{
 });
 el("organization-search").addEventListener("input",()=>renderList());
 const headers = {Authorization:"Bearer "+token};
-let progressing = false;
+let progressing = false, landingTab = null;
 const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
 let currentStep=0, currentNotice=null;
 function notice(index){currentNotice=index;translate();}
@@ -102,6 +102,7 @@ function translate(){
   if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
   showPasswordTools();
+  el("preview-address-note").textContent=(previewAddressNotes[lang]||previewAddressNotes.en)+" nextlife."+chosenDomain();
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
@@ -117,6 +118,16 @@ async function json(path, body) {
   return response.json();
 }
 const domainNames={en:"Domain name",tr:"Alan adı",de:"Domainname",ar:"\u0627\u0644\u0646\u0637\u0627\u0642",ku:"Navê domainê",es:"Dominio","zh-CN":"\u57df\u540d",ja:"\u30c9\u30e1\u30a4\u30f3"};
+const previewAddressNotes={
+  en:"Local preview only. DNS has not been verified for",
+  tr:"Bu yalnızca yerel önizlemedir. DNS doğrulanmadı:",
+  de:"Nur lokale Vorschau. DNS wurde nicht geprüft für",
+  ar:"معاينة محلية فقط. لم يتم التحقق من DNS للنطاق",
+  ku:"Tenê pêşdîtina herêmî. DNS nehatiye piştrastkirin ji bo",
+  es:"Solo vista previa local. No se ha verificado el DNS de",
+  "zh-CN":"仅为本地预览，尚未验证以下域名的 DNS：",
+  ja:"ローカルプレビューのみ。次のドメインの DNS は未確認です："
+};
 const domainInput=el("domain");
 const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com";
 el("next").onclick=()=>{
@@ -181,12 +192,32 @@ function download(username,password) {
   a.href=url;a.download="nextlife-admin.txt";document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30_000);
 }
+function reserveLandingTab(){
+  try {
+    landingTab=window.open("about:blank","_blank");
+    if(!landingTab) return;
+    landingTab.opener=null;
+    landingTab.document.documentElement.lang=language();
+    landingTab.document.title="NextLife";
+    landingTab.document.body.textContent=(guidedMessages[language()]||guidedMessages.en)[2];
+  }catch{landingTab=null;}
+}
+function finishLandingTab(opened){
+  const pending=landingTab;
+  landingTab=null;
+  try {
+    if(!pending || pending.closed || pending.location.href!=="about:blank")return;
+    if(opened)pending.location.replace(el("landing-link").href);
+    else pending.close();
+  }catch{/* Browser restrictions leave the manual link available. */}
+}
 el("account").onsubmit=async(event)=>{
   event.preventDefault();
   if (!paired || progressing) return;
   const username=el("username").value, password=el("password").value;
   if (password!==el("repeat").value) {notice(0);return;}
   progressing=true;el("start").disabled=true;
+  reserveLandingTab();
   try {
     await json("/api/start",{domain:chosenDomain(),username,password});
     if (el("backup").checked) download(username,password);
@@ -195,6 +226,7 @@ el("account").onsubmit=async(event)=>{
     el("credentials").hidden=true;step(2);
     await poll();
   }catch{
+    finishLandingTab(false);
     progressing=false;el("start").disabled=false;
     notice(1);
   }
@@ -206,15 +238,17 @@ async function poll() {
       notice(state==="starting_landing"?2:3);
       setTimeout(poll,900);
     }else if(state==="awaiting_landing_confirmation"){
-      el("approval").hidden=false;notice(4);
+      el("approval").hidden=false;finishLandingTab(true);notice(4);
     }else if(state==="core_verified"){
       step(3);
       notice(5);
     }else if(state==="failed"){
+      finishLandingTab(false);
       step(4); el("errors").hidden=false;
       el("report").textContent=JSON.stringify(await json("/api/report"),null,2);
       notice(6);
     }else if(state==="report_failed"){
+      finishLandingTab(false);
       notice(7);
     }
   }catch{notice(8);}
