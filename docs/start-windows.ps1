@@ -20,7 +20,7 @@ function Convert-WslOutput($Output) {
 }
 
 if (-not $VerifyOnly) {
-    $wsl = (Get-Command wsl.exe -CommandType Application -ErrorAction Stop).Source
+    $wsl = (Get-Command wsl.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $registered = & $wsl --list --quiet
     if ($LASTEXITCODE -ne 0) { throw 'WSL is not ready. No settings were changed.' }
     $names = (Convert-WslOutput $registered) -split '\r?\n' | ForEach-Object { $_.Trim() }
@@ -52,7 +52,7 @@ try {
     }
     Write-Host "Verified NextSetup $release SHA256."
     if ($VerifyOnly) {
-        $tar = (Get-Command tar.exe -CommandType Application -ErrorAction Stop).Source
+        $tar = (Get-Command tar.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         $contents = & $tar -tzf $archive
         if ($LASTEXITCODE -ne 0 -or -not ($contents -match '^(\./)?NextSetup/bootstrap/guided[.]py$')) {
             throw 'The verified archive does not contain the expected guided installer entry point.'
@@ -85,7 +85,7 @@ work=$(mktemp -d "$HOME/nextsetup-windows.XXXXXXXX")
 tar -xzf "$archive" -C "$work"
 cd "$work/NextSetup"
 printf '%s\n' 'Keep PowerShell open. Open the printed private wizard address in your Windows browser.'
-printf '%s\n' 'Harran can be reviewed only on Windows. Windows HTTPS browser acceptance has not been verified.'
+printf '%s\n' 'Harran is review-only on Windows. Windows HTTPS browser acceptance has not been verified.'
 exec python3 bootstrap/guided.py
 '@
     [IO.File]::WriteAllText($entry, ($bash -replace '\r\n', [string][char]10), [Text.UTF8Encoding]::new($false))
