@@ -209,6 +209,7 @@ function renderHarranSource(){
  const result=words[harranSourceState]||words.ready;
  el("harran-source-status").textContent=active?(harranSourceState==="running"&&work?work:harranSourceState==="failed"&&work?
    result+" "+(tr?"Durduğu aşama: ":"Failed step: ")+work:result):"";
+ el("harran-source-links").hidden=!active||harranSourceState!=="browser_review_pending";
  el("harran-source-monitor").hidden=!active||harranSourceState!=="browser_review_pending";
  el("harran-source-monitor").textContent=words.monitor;
 }
