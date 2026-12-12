@@ -14,9 +14,10 @@ shift
 project=${NEXTLIFE_SETUP_PROJECT:-hc-nextlife-domain}
 case "$project" in
   hc-nextlife|hc-nextlife-domain|test-nextlife-setup) ;;
+  test-nextlife-session-*) [[ "$project" =~ ^test-nextlife-session-[0-9a-f]{12}$ ]] || exit 2 ;;
   *) echo "Unsupported NextLife Compose project name." >&2; exit 2 ;;
 esac
-if [[ "$project" == test-nextlife-setup ]]; then
+if [[ "$project" == test-nextlife-* ]]; then
   if [[ ( -e "$state" || -L "$state" ) && ! -f "$state/test-nextlife.bundle" ]]; then
     echo "Test mode refuses existing state not created by test-nextlife-setup." >&2
     exit 1
@@ -58,7 +59,7 @@ domain=$(sed -n 's/^NEXTLIFE_DOMAIN=//p' "$config")
 bind=$(sed -n 's/^NEXTLIFE_LISTEN_IP=//p' "$config")
 [[ "$state_id" =~ ^[0-9a-f]{32}$ ]] || { echo "Invalid private Compose bundle." >&2; exit 1; }
 [[ "$domain" =~ ^[a-z0-9.-]+$ && "$bind" =~ ^[0-9.]+$ ]] || { echo "Invalid generated host settings." >&2; exit 1; }
-if [[ "$project" == test-nextlife-setup && ( "$bind" != 127.0.0.1 || "$domain" != *.test ) ]]; then
+if [[ "$project" == test-nextlife-* && ( "$bind" != 127.0.0.1 || "$domain" != *.test ) ]]; then
   echo "Test mode requires 127.0.0.1 and a reserved .test domain." >&2
   exit 2
 fi

@@ -145,6 +145,7 @@ def main():
     owner = command(compose + ["ps", "-q", "setup"], env, capture_output=True, text=True).stdout.strip()
     if not owner or "\n" in owner:
         raise SystemExit("Bu oturumun NextSetup konteyneri doğrulanamadı.")
+    pilot_project = "test-nextlife-session-" + secrets.token_hex(6)
     directory = Path(tempfile.mkdtemp(prefix="nextsetup-paired-"))
     os.chmod(directory, 0o700)
     def run_pilot():
@@ -155,12 +156,12 @@ def main():
                      "-addext","subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
                      env, stdout=log, stderr=log, timeout=20, umask=0o077)
             command(["bash","scripts/setup.sh","--profile","default","--non-interactive","--domain",
-                     "example.test","--test","--listen-ip","127.0.0.1","--state",str(state),
+                     "example.test","--test","--test-project",pilot_project,"--listen-ip","127.0.0.1","--state",str(state),
                      "--ca-file",str(cert),"--cert",str(cert),"--key",str(key)],
                      env, stdout=log, stderr=log, timeout=600, umask=0o077)
         current = command(compose + ["ps","-q","setup"], env, capture_output=True, text=True).stdout.strip()
         if current == owner:
-            command(compose + ["stop","setup"], env, timeout=30)
+            command(["docker","stop",owner], env, timeout=30, capture_output=True)
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         server.secret = secrets.token_urlsafe(32)
         server.installation = Installation(run_pilot)

@@ -16,6 +16,7 @@ ca=${NEXTLIFE_TEST_CA:-}
 network_cidr=
 non_interactive=false
 test_mode=false
+test_project=
 explicit_state=
 explicit_cert=
 explicit_key=
@@ -28,7 +29,8 @@ Usage: bash scripts/setup.sh [--profile default|harran] [--domain DNS_NAME]
        [--state PRIVATE_DIRECTORY] [--cert FULLCHAIN] [--key PRIVATE_KEY]
        [--listen-ip IPv4] [--network-cidr SAFE_PRIVATE_IPV4_24]
        [--nextconfig PRIVATE_CHECKOUT] [--non-interactive] [--test]
---test: isolate a local Default check in test-nextlife-setup, example.test, loopback only.
+--test: isolate a local Default check, example.test, loopback only.
+--test-project NAME: unique test-nextlife-session- followed by 12 lowercase hex digits.
 Default domain: muratdelen.com. TLS files and optional explicit overrides are
 documented under examples/default/domain. This command never prints secrets.
 HELP
@@ -39,7 +41,7 @@ while (( $# )); do
     -h|--help) usage; exit 0;;
     --test) test_mode=true; shift; continue;;
     --non-interactive) non_interactive=true; shift; continue;;
-    --profile|--domain|--state|--cert|--key|--listen-ip|--nextconfig|--ca-file|--network-cidr)
+    --profile|--domain|--state|--cert|--key|--listen-ip|--nextconfig|--ca-file|--network-cidr|--test-project)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $option" >&2; exit 2; }
       case "$option" in
         --profile) profile=$2;; --domain) domain=$2; explicit_domain=$2;;
@@ -48,6 +50,7 @@ while (( $# )); do
         --listen-ip) listen_ip=$2; explicit_listen_ip=$2;;
         --nextconfig) config_checkout=$2;; --ca-file) ca=$2;;
         --network-cidr) network_cidr=$2;;
+        --test-project) test_project=$2;;
       esac
       shift 2;;
     *) echo "Unrecognized setup argument" >&2; usage >&2; exit 2;;
@@ -75,15 +78,24 @@ if [[ "$test_mode" == true && "$profile" != default ]]; then
   exit 2
 fi
 
+if [[ -n "$test_project" ]] && { [[ "$test_mode" != true ]] || [[ ! "$test_project" =~ ^test-nextlife-session-[0-9a-f]{12}$ ]]; }; then
+  echo "Invalid isolated test project name." >&2
+  exit 2
+fi
+
 if [[ "$profile" == default ]]; then
   project=hc-nextlife
   default_domain=muratdelen.com
   if [[ "$test_mode" == true ]]; then
-    project=test-nextlife-setup
+    project=${test_project:-test-nextlife-setup}
     default_domain=example.test
     state=${explicit_state:-"${NEXTLIFE_TEST_STATE_DIR:-"$state_base/test-default"}"}
     cert=${explicit_cert:-"${NEXTLIFE_TEST_TLS_CERT:-"$config_base/test-tls/fullchain.pem"}"}
     key=${explicit_key:-"${NEXTLIFE_TEST_TLS_KEY:-"$config_base/test-tls/privkey.pem"}"}
+    if [[ -n "$test_project" && -z "$explicit_state" ]]; then
+      echo "An explicit private --state is required for a custom test project." >&2
+      exit 2
+    fi
     domain=$explicit_domain
     if [[ -n "$explicit_listen_ip" && "$explicit_listen_ip" != 127.0.0.1 ]]; then
       echo "Test mode requires 127.0.0.1; no services were started." >&2

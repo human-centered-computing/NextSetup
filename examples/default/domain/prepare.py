@@ -68,8 +68,15 @@ def network_override(state, subnet):
         out.write("\n".join(lines) + "\n")
 
 
+def project_name(value):
+    if value in ("hc-nextlife", "hc-nextlife-domain", "test-nextlife-setup") or re.fullmatch(r"test-nextlife-session-[0-9a-f]{12}", value):
+        return value
+    raise argparse.ArgumentTypeError("Invalid project name.")
+
+
 def prepare(state, domain, certificate, key, listen_ip, subnet, project):
-    if project == "test-nextlife-setup" and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
+    project_name(project)
+    if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
         raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
     plan = render(domain)
     check_certificate(certificate, key, plan["proxy"]["tlsHostnames"])
@@ -147,7 +154,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project):
     (state / "compose.env").chmod(0o600)
     if subnet is not None:
         network_override(state, subnet)
-    if project == "test-nextlife-setup":
+    if project.startswith("test-nextlife-"):
         (state / "test-nextlife.bundle").touch(mode=0o600, exist_ok=False)
 
 
@@ -161,7 +168,7 @@ def main():
                         help="host interface; default 127.0.0.1")
     parser.add_argument("--network-cidr", type=private_network, metavar="PRIVATE_IPV4_24")
     parser.add_argument("--project", default="hc-nextlife-domain",
-                        choices=("hc-nextlife", "hc-nextlife-domain", "test-nextlife-setup"))
+                        type=project_name)
     args = parser.parse_args()
     try:
         prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project)
