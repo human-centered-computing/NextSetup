@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/local-bootstrap-preview]
   pull_request:
-    paths: [bootstrap/**, .github/workflows/bootstrap-test.yml]
+    paths: [bootstrap/**, scripts/**, examples/default/domain/**, examples/institution/**, .github/workflows/bootstrap-test.yml]
 permissions:
   contents: read
 jobs:
@@ -12,6 +12,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify setup entry, certificate rules and profile resolution
+        run: |
+          bash -n scripts/setup.sh examples/default/domain/install.sh
+          node --check bootstrap/session.js
+          python3 -m unittest discover -s scripts
+          python3 -m unittest discover -s examples/default/domain
+          python3 -m unittest discover -s examples/institution
       - name: Verify the paired host controller without Docker access
         run: python3 -m unittest discover -s bootstrap -p 'test_session.py' -v
       - name: Verify the resolved project and run the isolated preview
