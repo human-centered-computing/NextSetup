@@ -24,4 +24,4 @@ Bu adımda yalnız herkese açık tanıtım ve statik dosyaları açılır. `/ho
 
 ## Paketli kurum kataloğu
 
-Kurum listesinin kaynağı NextConfig ana dalındaki `catalog.json` dosyasıdır. NextConfig’te onaylı liste değiştiğinde `python3 scripts/export-setup-catalog.py` çalıştırılır, yalnız alan adlarını içeren çıktı buradaki `bootstrap/catalog.json` dosyasına alınır ve yeni NextSetup sürümüyle yayımlanır. Kurulum sırasında GitHub’a katalog isteği yapılmaz. Kurum yapılandırmaları ve test profilleri bu pakete eklenmez.
+Kurum listesinin kaynağı NextConfig ana dalındaki `NextCatalog/index.json` ve sekiz dil dosyası dosyasıdır. NextConfig’te onaylı liste değiştiğinde `python3 scripts/export-setup-catalog.py` çalıştırılır, yalnız alan adlarını içeren çıktı buradaki `bootstrap/catalog.json` dosyasına alınır ve yeni NextSetup sürümüyle yayımlanır. Kurulum sırasında GitHub’a katalog isteği yapılmaz. Kurum yapılandırmaları ve test profilleri bu pakete eklenmez.

@@ -4,74 +4,74 @@
     {
       "domain": "harran.edu.tr",
       "translations": {
-        "en": {
-          "name": "Harran University",
-          "description": "Configuration profile for Harran University."
-        },
-        "tr": {
-          "name": "Harran Üniversitesi",
-          "description": "Harran Üniversitesi için hazırlanan yapılandırma profili."
+        "ar": {
+          "name": "جامعة حران",
+          "description": "ملف إعداد لجامعة حران."
         },
         "de": {
           "name": "Universität Harran",
           "description": "Konfigurationsprofil für die Universität Harran."
         },
-        "ar": {
-          "name": "جامعة حران",
-          "description": "ملف إعداد لجامعة حران."
-        },
-        "ku": {
-          "name": "Zanîngeha Harranê",
-          "description": "Profîla mîhengan ji bo Zanîngeha Harranê."
+        "en": {
+          "name": "Harran University",
+          "description": "Configuration profile for Harran University."
         },
         "es": {
           "name": "Universidad de Harran",
           "description": "Perfil de configuración para la Universidad de Harran."
         },
-        "zh-CN": {
-          "name": "哈兰大学",
-          "description": "面向哈兰大学的配置档案。"
-        },
         "ja": {
           "name": "ハッラン大学",
           "description": "ハッラン大学向けの設定プロファイル。"
+        },
+        "ku": {
+          "name": "Zanîngeha Harranê",
+          "description": "Profîla mîhengan ji bo Zanîngeha Harranê."
+        },
+        "tr": {
+          "name": "Harran Üniversitesi",
+          "description": "Harran Üniversitesi için hazırlanan yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "哈兰大学",
+          "description": "面向哈兰大学的配置档案。"
         }
       }
     },
     {
       "domain": "sanliurfa.bel.tr",
       "translations": {
-        "en": {
-          "name": "Şanlıurfa Metropolitan Municipality",
-          "description": "Reference configuration profile for Şanlıurfa Metropolitan Municipality."
-        },
-        "tr": {
-          "name": "Şanlıurfa Büyükşehir Belediyesi",
-          "description": "Şanlıurfa Büyükşehir Belediyesi için örnek yapılandırma profili."
+        "ar": {
+          "name": "بلدية شانلي أورفا الكبرى",
+          "description": "ملف إعداد مرجعي لبلدية شانلي أورفا الكبرى."
         },
         "de": {
           "name": "Großstadtgemeinde Şanlıurfa",
           "description": "Referenzprofil für die Großstadtgemeinde Şanlıurfa."
         },
-        "ar": {
-          "name": "بلدية شانلي أورفا الكبرى",
-          "description": "ملف إعداد مرجعي لبلدية شانلي أورفا الكبرى."
-        },
-        "ku": {
-          "name": "Şaredariya Bajarê Mezin a Riha",
-          "description": "Profîla mîhengên nimûne ji bo Şaredariya Bajarê Mezin a Riha."
+        "en": {
+          "name": "Şanlıurfa Metropolitan Municipality",
+          "description": "Reference configuration profile for Şanlıurfa Metropolitan Municipality."
         },
         "es": {
           "name": "Municipalidad Metropolitana de Şanlıurfa",
           "description": "Perfil de configuración de referencia para la Municipalidad Metropolitana de Şanlıurfa."
         },
-        "zh-CN": {
-          "name": "尚勒乌尔法大都会市政府",
-          "description": "面向尚勒乌尔法大都会市政府的参考配置。"
-        },
         "ja": {
           "name": "シャンルウルファ大都市自治体",
           "description": "シャンルウルファ大都市自治体向けの参照設定プロファイル。"
+        },
+        "ku": {
+          "name": "Şaredariya Bajarê Mezin a Riha",
+          "description": "Profîla mîhengên nimûne ji bo Şaredariya Bajarê Mezin a Riha."
+        },
+        "tr": {
+          "name": "Şanlıurfa Büyükşehir Belediyesi",
+          "description": "Şanlıurfa Büyükşehir Belediyesi için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "尚勒乌尔法大都会市政府",
+          "description": "面向尚勒乌尔法大都会市政府的参考配置。"
         }
       }
     }
