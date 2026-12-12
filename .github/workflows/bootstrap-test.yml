@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the paired host controller without Docker access
+        run: python3 -m unittest discover -s bootstrap -p 'test_session.py' -v
       - name: Verify the resolved project and run the isolated preview
         run: |
           docker compose -f bootstrap/compose.yaml config --format json | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["name"]=="test-nextsetup-bootstrap" and set(x["services"])=={"setup"}; s=x["services"]["setup"]; assert s["read_only"] and s["ports"][0]["host_ip"]=="127.0.0.1"; assert "volumes" not in s and not s.get("privileged") and s["user"]=="65534:65534"'

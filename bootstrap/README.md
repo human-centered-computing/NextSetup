@@ -9,3 +9,9 @@ Bu dal yalnızca **geçici kurulum ekranını** açar. GitHub Pages’daki mevcu
 Konteyner yönetici olmayan bir kullanıcıyla ve salt okunur dosya sistemiyle çalışır; Docker soketi, host çalışma klasörü, TLS anahtarı veya NextConfig bağlanmaz. Hiçbir profil verisi dışarı gönderilmez veya kalıcı dosyaya yazılmaz. Bootstrap yalnızca kabuğun Docker projesini başlatırken kullandığı taşıyıcı imajı çeker.
 
 **Sonraki aşama:** Ayrı, kullanıcı oturumunda çalışan NextDocker host aracı; sadece açık başlatma onayı sonrasında denetlenmiş profil ve sabit imaj listesini çalıştıracak. Browser seçimi gerçek kurulum yetkisi değildir. Kurum profilleri yayın kapıları kapalı kalır. Modüller ayrı proje olarak sağlıklı olduktan sonra sadece kurulum projesi kapanır; bu önizleme o yaşam döngüsünü uygulamaz.
+
+## Geliştirme adayı: eşleştirilmiş yerel kurulum onayı
+
+Bu dalda `python3 bootstrap/session.py` ayrı bir önizleme oturumu açar. Terminal'in yazdığı özel bağlantı, **Kuruluma geç** onayını aynı makinedeki kurucuya bağlar. Bu aday, kurum veya gerçek alan adı kurulumu yapmaz; yalnız `example.test` adresli Default çekirdeğini hedefler. Başarılı sağlık kontrolünden sonra yalnızca bu oturumun kendi kurulum konteyneri durdurulur. Test servisleri ayrı Compose projesinde kalır. Hata durumunda kurucu hazır göstermez. 18620 ve 443 portları boş olmalı; sabit NextID ve arayüz imajlarına erişim gerekir. Mevcut bir kurulum oturumunu kullanmak için bu adayı çalıştırmayın.
+
+Bu değişiklik henüz GitHub Pages komutunda kullanılmaz. `python3 -m unittest discover -s bootstrap -p test_session.py`, sıradan yerel HTTP üzerinden eşleştirme ve başlatma kontrolünü örnek bir çalışma adaptörüyle sınar; gerçek NextLife modül dağıtımı bu testten çıkarılamaz. Tarayıcıdaki profil ekranıyla tek sayfalık birleşim, taze Docker üzerinde gerçek kurulum kabulü ve kurum profilleri ayrıca doğrulanacak.
