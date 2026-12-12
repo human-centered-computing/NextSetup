@@ -1,0 +1,18 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css"><script src="./setup.js" defer></script></head>
+<body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın, profilinizi seçin ve kurulumu hedef makineden başlatın.</p>
+<h2>1. Docker hazır mı?</h2>
+<label class="choice"><input id="docker" type="checkbox">Docker ve Docker Compose hedef makinede çalışıyor.</label>
+<p id="help">Hazır değilse <a href="https://docs.docker.com/get-started/get-docker/">işletim sisteminize uygun Docker kılavuzuna</a> gidin. Kurduktan sonra terminalde <code>docker version</code> ve <code>docker compose version</code> çalıştırın. Bu web sayfası makinenizi kendiliğinden denetlemez.</p>
+<div id="profiles" hidden><h2>2. Profilinizi seçin</h2>
+<fieldset><legend>Kurulum profili</legend>
+<label class="choice"><input type="radio" name="profile" value="default" checked>NextLife Default</label>
+<label class="choice"><input type="radio" name="profile" value="harran">Harran</label>
+<label class="choice"><input type="radio" name="profile" value="sanliurfa">Şanlıurfa Belediyesi</label></fieldset>
+<label id="domainbox">Alan adı <input id="domain" placeholder="muratdelen.com" type="text" maxlength="253" autocomplete="off"></label>
+<p id="addresses" aria-live="polite"></p>
+<button id="verify" type="button">Profili doğrula</button>
+<section id="result" aria-live="polite" hidden><h2>3. Kuruluma geçin</h2><p id="state"></p>
+<div id="pilot" hidden><p>Bu komut, Linux/amd64 Docker’da yalnızca çekirdek pilotu kurar: NextLife Gateway, NextID ve PostgreSQL. İki özel imajı çekmek için yetkili GHCR oturumu gerekir. Test adresi <code>example.test</code>; yukarıdaki gerçek alan adına dağıtım yapmaz. 443 numaralı yerel port boş olmalı.</p>
+<pre id="command" tabindex="0"></pre><button id="copy" type="button">Komutu kopyala</button> <span id="copied"></span>
+<p><a id="compose" href="#">Pilot Compose dosyasını incele</a></p></div></section></div>
+<p class="footer"><a href="https://github.com/human-centered-computing/NextSetup">NextSetup kaynak kodu</a></p></main></body></html>
