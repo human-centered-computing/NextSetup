@@ -21,3 +21,7 @@ Bu değişiklik henüz GitHub Pages komutunda kullanılmaz. `python3 -m unittest
 `bash bootstrap/check-public-landing.sh muratdelen.com` yerelde tek bir arayüz konteynerini açar. Mac’te test portu 18624’tür. Kontrol, istenen adı yalnızca kendi HTTP isteği için 127.0.0.1’e eşler; sistem DNS’ine, hosts dosyasına ve herkese açık DNS’e yazmaz. Normal tarayıcıda DNS değiştirmeden önizleme için `http://127.0.0.1:18624/` kullanılabilir. Adı özel bir tarayıcı oturumunda sınamak için yalnız `nextlife.<alan-adı>` adresi o oturumda 127.0.0.1’e eşlenir ve porta gidilir.
 
 Bu adımda yalnız herkese açık tanıtım ve statik dosyaları açılır. `/home`, API, NextID, veritabanı ve ek modül kurulumu yoktur; görünen giriş veya katalog düğmeleri henüz çalışmaz. Bu, kurucunun tarayıcı düğmesine henüz bağlanmamış test adımıdır. Canlı DNS ve HTTPS daha sonra ayrı doğrulanır.
+
+## Paketli kurum kataloğu
+
+Kurum listesinin kaynağı NextConfig ana dalındaki `catalog.json` dosyasıdır. NextConfig’te onaylı liste değiştiğinde `python3 scripts/export-setup-catalog.py` çalıştırılır, yalnız alan adlarını içeren çıktı buradaki `bootstrap/catalog.json` dosyasına alınır ve yeni NextSetup sürümüyle yayımlanır. Kurulum sırasında GitHub’a katalog isteği yapılmaz. Kurum yapılandırmaları ve test profilleri bu pakete eklenmez.
