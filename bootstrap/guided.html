@@ -18,24 +18,6 @@
 <label class="profile-option"><input type="radio" name="setup-target" value="local" checked><span id="target-local-title">Install on my computer</span></label>
 <label class="profile-option"><input type="radio" name="setup-target" value="remote"><span id="target-remote-title">Install on a remote server</span></label>
 </fieldset>
-<section id="remote-setup" hidden aria-labelledby="target-remote-heading">
-<h2 id="target-remote-heading">Remote Linux installation</h2>
-<p id="target-remote-scope">Run NextLife Default on an authorized Linux server over SSH. This wizard does not connect to your server. Remote Harran installation has not been verified.</p>
-<ul><li id="target-remote-access">Verify that you are authorized to use the server and have SSH access.</li>
-<li id="target-remote-docker">Confirm the operating system and Docker Compose availability on the server.</li>
-<li id="target-remote-network">Plan DNS, HTTPS, firewalls and backups before allowing traffic.</li></ul>
-<label for="remote-linux-domain" id="remote-linux-domain-label">Base domain you control</label>
-<input id="remote-linux-domain" type="text" maxlength="244" autocomplete="off" placeholder="your-domain.org">
-<label for="remote-linux-ip" id="remote-linux-ip-label">Linux server interface IPv4</label>
-<input id="remote-linux-ip" type="text" maxlength="15" inputmode="decimal" autocomplete="off" placeholder="192.0.2.10">
-<p id="remote-linux-note">Run these commands inside the reviewed NextSetup checkout on the server over SSH. Check first. The install command starts services after repeating the checks.</p>
-<label for="remote-linux-commands" id="remote-linux-commands-label">Server commands</label>
-<textarea id="remote-linux-commands" rows="4" readonly hidden></textarea>
-<button type="button" id="remote-linux-copy" disabled>Copy server commands</button>
-<span id="remote-linux-status" role="status"></span>
-<p><a id="remote-guide" href="https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/remote-linux.md" target="_blank" rel="noopener noreferrer">Open Linux installation guide ↗</a></p>
-</section>
-<div id="local-setup">
 <fieldset id="profile-options">
 <legend id="profile-legend">Choose a profile</legend>
 <label class="profile-option"><input type="radio" name="install-profile" value="default" checked><span>NextLife Default<small>muratdelen.com</small></span></label>
@@ -48,6 +30,26 @@
 <div id="organization-list"></div>
 </div>
 </fieldset>
+<section id="remote-setup" hidden aria-labelledby="target-remote-heading">
+<h2 id="target-remote-heading">Remote Linux installation</h2>
+<p id="target-remote-scope">Run NextLife Default on an authorized Linux server over SSH. This wizard does not connect to your server. Remote Harran installation has not been verified.</p>
+<ul><li id="target-remote-access">Verify that you are authorized to use the server and have SSH access.</li>
+<li id="target-remote-docker">Confirm the operating system and Docker Compose availability on the server.</li>
+<li id="target-remote-network">Plan DNS, HTTPS, firewalls and backups before allowing traffic.</li></ul>
+<div id="remote-linux-domain-field"><label for="remote-linux-domain" id="remote-linux-domain-label">Base domain you control</label>
+<input id="remote-linux-domain" type="text" maxlength="244" autocomplete="off" placeholder="your-domain.org"></div>
+<label for="remote-linux-ip" id="remote-linux-ip-label">Linux server interface IPv4</label>
+<input id="remote-linux-ip" type="text" maxlength="15" inputmode="decimal" autocomplete="off" placeholder="192.0.2.10">
+<p id="remote-linux-institution-note" hidden></p>
+<p id="remote-linux-note">Run these commands inside the reviewed NextSetup checkout on the server over SSH. Check first. The install command starts services after repeating the checks.</p>
+<label for="remote-linux-commands" id="remote-linux-commands-label">Server commands</label>
+<textarea id="remote-linux-commands" rows="4" readonly hidden></textarea>
+<button type="button" id="remote-linux-copy" disabled>Copy server commands</button>
+<span id="remote-linux-status" role="status"></span>
+<p><a id="remote-guide" href="https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/remote-linux.md" target="_blank" rel="noopener noreferrer">Open Linux installation guide ↗</a></p>
+</section>
+<div id="local-setup">
+
 <p id="intro">Tanıtım sayfası ilk olarak yerelde çalışır. Daha sonra zorunlu modülleri ayrı onayla kurarsınız. Bu pilot sabit test adreslerini kullanır; DNS veya kurum ayarlarını değiştirmez.</p>
 <button id="next" disabled>Kullanıcı adı ve parola belirle</button>
 </div>

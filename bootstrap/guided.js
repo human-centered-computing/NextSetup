@@ -96,10 +96,11 @@ function syncProfile(){
   el("local-setup").hidden=remote;
   const other=pick()==="organizations";
   el("organizations").hidden=!other;
-  el("default-domain").hidden=other;
+  el("default-domain").hidden=other || remote;
   el("next").disabled=remote || !paired || (other ? !org() : pick()!=="default");
   el("next").textContent=other ? org()==="harran.edu.tr" ? (language()==="tr"?"Kullanıcı adı ve parola belirle":"Set username and password") : actions()[1] : guidedLocales[language()][1];
   refreshAICommand();
+  document.dispatchEvent(new CustomEvent("nextsetup:remote-profile", {detail: remote ? (other ? org() || "" : "default") : null}));
 }
 function renderCountries(defaultCountry){
   if(!countries.some(item=>item.id===selectedCountry))selectedCountry=defaultCountry;
@@ -318,14 +319,14 @@ const labelIds=["language-label","next","username-label","password-label","repea
 let currentStep=0, currentNotice=null;
 function notice(index){currentNotice=index;translate();}
 const remoteLabels={
- en:["Remote Linux installation","Run NextLife Default on an authorized Linux server over SSH. This wizard does not connect to your server. Remote Harran installation has not been verified.","Open Linux installation guide ↗"],
- tr:["Uzak Linux sunucusuna kurulum","NextLife Default’u erişim yetkiniz olan bir Linux sunucusunda SSH üzerinden kurabilirsiniz. Bu sihirbaz sunucuya bağlanmaz. Harran’ın uzak kurulumu doğrulanmadı.","Linux sunucusu kurulum rehberini aç ↗"],
- de:["Installation auf einem Linux-Server","NextLife Default über SSH auf einem autorisierten Linux-Server installieren. Dieser Assistent stellt keine Verbindung her. Harran wurde nicht auf einem entfernten Server geprüft.","Linux-Installationsanleitung öffnen ↗"],
- ar:["التثبيت على خادم Linux","ثبّت NextLife Default عبر SSH على خادم مصرح به. لا يتصل هذا المعالج بالخادم. لم يتم التحقق من تثبيت حران عن بُعد.","افتح دليل تثبيت Linux ↗"],
- ku:["Sazkirin li servera Linux","NextLife Default bi SSH li servera Linux a destûrdar saz bike. Ev rêber bi serverê ve girê nade. Sazkirina Harran a dûr nehatiye piştrastkirin.","Rêbera sazkirina Linux veke ↗"],
- es:["Instalación en un servidor Linux","Instala NextLife Default por SSH en un servidor autorizado. Este asistente no se conecta al servidor. La instalación remota de Harran no se ha verificado.","Abrir guía de instalación en Linux ↗"],
- "zh-CN":["在远程 Linux 服务器上安装","通过 SSH 在获授权的 Linux 服务器上安装 NextLife Default。此向导不会连接服务器。Harran 的远程安装尚未验证。","打开 Linux 安装指南 ↗"],
- ja:["リモート Linux サーバーへのインストール","許可された Linux サーバーで SSH を使い NextLife Default をインストールします。このウィザードはサーバーに接続しません。Harran のリモートインストールは未検証です。","Linux インストールガイドを開く ↗"]
+ en:["Remote Linux installation","Run NextLife on an authorized Linux server over SSH. Institution profiles require an approved native server release. The wizard does not connect to your server.","Open Linux installation guide ↗"],
+ tr:["Uzak Linux sunucusuna kurulum","NextLife’ı yetkili olduğunuz Linux sunucusunda SSH üzerinden kurun. Kurum profili için onaylı bir Linux paketi gerekir. Bu sihirbaz sunucuya bağlanmaz.","Linux sunucusu kurulum rehberini aç ↗"],
+ de:["Installation auf einem Linux-Server","NextLife über SSH auf einem autorisierten Linux-Server installieren. Einrichtungen benötigen eine freigegebene Linux-Version. Der Assistent stellt keine Verbindung her.","Linux-Installationsanleitung öffnen ↗"],
+ ar:["التثبيت على خادم Linux","ثبّت NextLife عبر SSH على خادم مصرح به. ملفات المؤسسات تحتاج إلى إصدار Linux معتمد. لا يتصل المعالج بالخادم.","افتح دليل تثبيت Linux ↗"],
+ ku:["Sazkirin li servera Linux","NextLife bi SSH li servera Linux a destûrdar saz bike. Profîla saziyê guhertoyeke Linux a pejirandî dixwaze. Rêber bi serverê ve girê nade.","Rêbera sazkirina Linux veke ↗"],
+ es:["Instalación en un servidor Linux","Instala NextLife por SSH en un servidor autorizado. Los perfiles institucionales requieren una versión Linux aprobada. El asistente no se conecta al servidor.","Abrir guía de instalación en Linux ↗"],
+ "zh-CN":["在远程 Linux 服务器上安装","通过 SSH 在获授权的 Linux 服务器上安装 NextLife。机构配置需要获批的 Linux 版本。此向导不会连接服务器。","打开 Linux 安装指南 ↗"],
+ ja:["リモート Linux サーバーへのインストール","許可された Linux サーバーで SSH を使い NextLife をインストールします。機関プロファイルには承認済みの Linux リリースが必要です。このウィザードはサーバーに接続しません。","Linux インストールガイドを開く ↗"]
 };
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;

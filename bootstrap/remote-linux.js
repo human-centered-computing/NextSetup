@@ -2,15 +2,18 @@
 
 (() => {
   const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
-  function commands(domain, address) {
+  function commands(domain, address, profile = "default") {
     domain = domain.trim().toLowerCase();
     address = address.trim();
-    if (domain.length > 244 || !domainPattern.test(domain)
-        || /\.(test|invalid|localhost|example|local)$/.test(domain)) return "";
+    const selected = profile === "default" ? domain : profile;
+    if (selected.length > 244 || !domainPattern.test(selected)
+        || /\.(test|invalid|localhost|example|local)$/.test(selected)) return "";
     const octets = address.split(".");
     if (octets.length !== 4 || octets.some(o => !/^(0|[1-9][0-9]{0,2})$/.test(o) || Number(o) > 255)) return "";
     if (Number(octets[0]) >= 224 || ["0", "127"].includes(octets[0]) || (octets[0] === "169" && octets[1] === "254")) return "";
-    const prefix = "python3 scripts/setup-remote-linux.py --domain '" + domain + "' --listen-ip '" + address + "'";
+    const flags = profile === "default" ? "--domain '" + domain + "'"
+      : "--profile '" + profile + "' --nextconfig '<AUTHORIZED_NEXTCONFIG>' --release-sha256 '<APPROVED_RELEASE_SHA256>'";
+    const prefix = "python3 scripts/setup-remote-linux.py " + flags + " --listen-ip '" + address + "'";
     return prefix + " --check\n\n# " + prefix + " --apply";
   }
 
@@ -29,11 +32,27 @@
   };
   const lang = document.getElementById("language");
   const strings = () => labels[lang.value] || labels.en;
+  const message = {
+    en:"For this exact institution, replace the placeholders with the authorized NextConfig checkout and the approved Linux release SHA-256. A missing package stops the install; Default is never substituted.",
+    tr:"Bu kurum için yer tutuculara yetkili NextConfig dizinini ve onaylı Linux paketinin SHA-256 değerini yazın. Paket yoksa kurulum durur; Default kurulmaz.",
+    de:"Den autorisierten NextConfig-Pfad und die freigegebene SHA-256 dieser Einrichtung einsetzen. Ohne Paket wird Default nicht installiert.",
+    ar:"ضع مسار NextConfig المصرح به وبصمة SHA-256 لإصدار المؤسسة المعتمد. عند غياب الحزمة يتوقف التثبيت ولا يُستخدم Default.",
+    ku:"Rêça NextConfig a destûrdar û SHA-256 ya guhertoya saziyê binivîse. Heke pakêt tune be, Default nayê sazkirin.",
+    es:"Sustituye los campos por la ruta autorizada de NextConfig y el SHA-256 aprobado de la institución. Si no hay paquete, no se instala Default.",
+    "zh-CN":"请填写获授权的 NextConfig 路径和本机构获批发布包的 SHA-256。缺少发布包时会停止，不会改装 Default。",
+    ja:"許可された NextConfig パスとこの機関の承認済み SHA-256 を入力してください。リリースがなければ中止し、Default には切り替えません。"
+  };
+  const current = document.querySelector("input[name=setup-target]:checked")?.value === "remote";
+  let profile = !current ? "" : document.querySelector("input[name=install-profile]:checked")?.value === "default"
+    ? "default" : document.querySelector("input[name=institution]:checked")?.value || "";
   const output = byId("commands");
   const copy = byId("copy");
   function update() {
     ["domain-label","ip-label","note","commands-label","copy"].forEach((name,i) => { byId(name).textContent = strings()[i]; });
-    output.value = commands(byId("domain").value, byId("ip").value);
+    byId("domain-field").hidden = profile !== "default";
+    byId("institution-note").hidden = !profile || profile === "default";
+    byId("institution-note").textContent = message[lang.value] || message.en;
+    output.value = commands(byId("domain").value, byId("ip").value, profile);
     output.hidden = !output.value;
     copy.disabled = !output.value;
     byId("status").textContent = "";
@@ -41,6 +60,10 @@
   byId("domain").addEventListener("input", update);
   byId("ip").addEventListener("input", update);
   lang.addEventListener("change", update);
+  document.addEventListener("nextsetup:remote-profile", event => {
+    profile = event.detail || "";
+    update();
+  });
   copy.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(output.value);

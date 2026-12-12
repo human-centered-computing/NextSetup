@@ -100,3 +100,55 @@ docker compose -p hc-nextlife --env-file "$state/compose.env" \
 For resuming, the private bundle, operational certificate renewal and browser
 acceptance details, see [the Default HTTPS installer](../../examples/default/domain/README.md).
 This guide describes the existing installer, not a completed remote rollout.
+
+## Kurum profili / Institution profile (approved Linux release required)
+
+**Uzak sunucuda kur → Diğer kurumlar → kurum** aynı katalog seçimini kullanır.
+Kurumun alan adı NextConfig profilinden gelir; elle yazdığınız alan adı veya
+Default kullanılmaz. Sunucu üzerinde yetkili NextConfig kopyası ve kurum
+sürümünün incelemeden geçmiş SHA-256 değeri gerekir. Bu paket henüz yoksa
+NextSetup hiçbir servis başlatmaz. Harran'ın yerel kaynak kurulumu, Harran'ın
+uzak Linux imaj kurulumu için kabul kanıtı değildir.
+
+Select the exact institution from the same NextCatalog, then use an approved
+private NextConfig checkout on your own Linux server. Do not substitute
+Default. The command fails closed if the selected institution has no native
+Linux package. These package checks were exercised with synthetic releases;
+no Harran remote rollout is certified by this guide.
+
+```bash
+python3 scripts/setup-remote-linux.py --check \
+  --profile '<SELECTED_INSTITUTION_DOMAIN>' \
+  --nextconfig '/secure/path/to/authorized/NextConfig' \
+  --release-sha256 '<INDEPENDENTLY_APPROVED_RELEASE_SHA256>' \
+  --listen-ip '<SERVER_INTERFACE_IPV4>'
+# After reviewing the checks and explicitly approving the start:
+# Run the same command on the server, replacing --check with --apply.
+```
+
+The reviewed package uses the same selected profile directory in private
+NextConfig, with three files:
+
+- `install-profile.json`: [institution manifest v1](../../examples/institution/README.md),
+  with every Compose service mapped by ID to an approved immutable GHCR digest,
+  including the gateway. HTTPS origins are taken only from this file.
+- `remote-linux.compose.json`: reviewed native Compose graph. The only host
+  listener is the selected IPv4 on TCP 443. The gateway may bind the two
+  explicit read-only TLS files; no Docker socket, arbitrary bind paths,
+  privileged service, external Docker resource, or package build is allowed.
+  Use `${NEXTSETUP_LISTEN_IP}`, `${NEXTSETUP_TLS_CERT}`,
+  `${NEXTSETUP_TLS_KEY}` in this graph. Existing deployment projects are not
+  overwritten. Storage belongs to the institution’s deterministic Compose project.
+- `remote-linux-release.json`: an operator-approved release record, accepted only
+  with the independently verified metadata SHA-256 supplied above. It has
+  exactly `schemaVersion: 1`, `target: "linux/amd64"`, `profileKey` (the selected
+  domain), `linuxAcceptance: "approved"`, `composeSha256` and `profileSha256`.
+  Publish that record only after a native Linux staging verification. Hashes
+  confirm specific reviewed bytes, not the staging outcome by themselves.
+
+The checkout must be reviewed and writable only by trusted operators. Supply
+any environment variables required by the reviewed release using
+`--env-file /secure/path/private.env` (owner only). Keep the TLS private key
+owner only as well. These files, their values and registry credentials stay
+on the authorized server. After installation, verify the actual public DNS,
+trusted HTTPS ingress and browser sign-in/out as distinct acceptance steps.
