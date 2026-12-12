@@ -19,7 +19,7 @@ Farklı dağıtım için `wsl --list --verbose` ile tam adını bulup örneğin 
 
 Sadece Windows'ta indirme ve SHA256 bütünlüğünü, ayrıca arşivdeki sihirbaz giriş noktasını denetlemek için `-VerifyOnly` kullanın. Bu seçenek WSL veya Docker çalıştırmaz.
 
-0.2.5 arşivi sabit GitHub sürümünden indirilir. PowerShell SHA256 değerini doğrular; WSL çalıştırmadan önce aynı değeri yeniden doğrular. Açılan kaynaklar WSL'in Linux ev dizininde yeni bir klasörde tutulur. Sihirbazın yazdığı özel `http://127.0.0.1:.../#...` bağlantısını aynı Windows bilgisayarındaki tarayıcıda açın; PowerShell'i açık tutun ve bağlantıyı paylaşmayın.
+Varsayılan 0.2.5 arşivi sabit GitHub sürümünden indirilir. Başlangıç sayfası başka bir resmi sürümü seçtiğinde hem sürümü hem de o sürümün sabit SHA256 değerini verir; yalnızca sürüm numarasını değiştirmeyin. PowerShell SHA256 değerini doğrular; WSL çalıştırmadan önce aynı değeri yeniden doğrular. Açılan kaynaklar WSL'in Linux ev dizininde yeni bir klasörde tutulur. Sihirbazın yazdığı özel `http://127.0.0.1:.../#...` bağlantısını aynı Windows bilgisayarındaki tarayıcıda açın; PowerShell'i açık tutun ve bağlantıyı paylaşmayın.
 
 ## Bugünkü sınır
 

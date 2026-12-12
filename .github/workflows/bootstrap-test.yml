@@ -88,3 +88,12 @@ jobs:
       - name: Verify pinned 0.2.5 archive through Windows PowerShell
         shell: powershell
         run: .\docs\start-windows.ps1 -VerifyOnly
+      - name: Reject a new version without its SHA256 before download
+        shell: powershell
+        run: |
+          try {
+            .\docs\start-windows.ps1 -ReleaseVersion '0.0.0' -VerifyOnly
+            throw 'Unexpected success'
+          } catch {
+            if ($_.Exception.Message -notmatch 'explicitly pinned ArchiveSha256') { throw }
+          }
