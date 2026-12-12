@@ -34,6 +34,11 @@ jobs:
           for profile, domain in (("default","muratdelen.com"),("harran","harran.edu.tr"),("sanliurfa","sanliurfa.bel.tr")):
               p=plan({"profile":profile})
               assert p["domain"]==domain and p["startsServices"] is False
+              assert p["deploymentReady"] is False and p["optionalModules"] == []
+              expected = ("nextlife nextid nextrole nextlog nextsupport nextorg nextvoice nextproject "
+                          "nextresult nextdeveloper nextai nextshield nexthuman nextnotify nextcontribution nextledger").split()
+              assert [m["id"] for m in p["baseline"]] == (expected if profile != "sanliurfa" else [])
+              assert all(m["selected"] is True for m in p["baseline"])
           assert plan({"profile":"default","domain":"example.test"})["domain"]=="example.test"
           plan({"profile":"default","domain":"https://not-an-input.test"},expected=400)
           plan({"profile":"harran","domain":"override.test"},expected=400)
