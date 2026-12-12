@@ -12,6 +12,30 @@ if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
 let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
 let countries = [], selectedCountry = null, selectedInstitution = null;
+const draftKey="nextsetup-guided-draft-v1";
+const domainPattern=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
+function saveDraft(page){
+  if(!paired)return;
+  try{
+    const domain=el("domain").value.trim().toLowerCase();
+    sessionStorage.setItem(draftKey,JSON.stringify({page,language:language(),target:installTarget(),profile:pick(),
+      country:selectedCountry,institution:selectedInstitution,domain:domainPattern.test(domain)?domain:""}));
+  }catch{}
+}
+function restoreDraft(){
+  if(!paired || candidate)return null;
+  try {
+    const draft=JSON.parse(sessionStorage.getItem(draftKey));
+    if(!draft)return null;
+    if(Object.hasOwn(guidedLocales,draft.language))el("language").value=draft.language;
+    if(["local","remote"].includes(draft.target))document.querySelector('input[name="setup-target"][value="'+draft.target+'"]').checked=true;
+    if(["default","organizations"].includes(draft.profile))document.querySelector('input[name="install-profile"][value="'+draft.profile+'"]').checked=true;
+    if(typeof draft.country==="string"&&/^[a-z]{2}$/.test(draft.country))selectedCountry=draft.country;
+    if(typeof draft.institution==="string"&&domainPattern.test(draft.institution))selectedInstitution=draft.institution;
+    if(typeof draft.domain==="string"&&domainPattern.test(draft.domain))el("domain").value=draft.domain;
+    return draft;
+  }catch{return null;}
+}
 const targetLabels={
 en:["Where should NextLife run?","Install on my computer","Install on a remote server","Remote server preparation","This release cannot install on a remote server. Nothing will start when you choose this option.","Verify that you are authorized to use the server and have SSH access.","Confirm the operating system and Docker Compose on the server.","Plan DNS, HTTPS, firewall rules and backups before allowing traffic."],
 tr:["NextLife nerede çalışsın?","Kendi bilgisayarımda kur","Uzak sunucuda kur","Uzak sunucu hazırlığı","Bu sürüm uzak sunucu kurulumu yapamaz. Bu seçeneği işaretlemek hiçbir işlem başlatmaz.","Sunucuyu kullanmaya yetkili olduğunuzu ve SSH erişiminizi doğrulayın.","Sunucunun işletim sistemini ve Docker Compose’un hazır olduğunu kontrol edin.","Trafiğe açmadan önce DNS, HTTPS, güvenlik duvarı ve yedeklemeyi planlayın."],
@@ -46,12 +70,12 @@ el("handoff-copy").onclick=async()=>{
 const httpsHelpLabels={
  en:["Local HTTPS help","If you see a certificate warning, paste these instructions into your AI assistant.","Copy the HTTPS help command"],
  tr:["Yerel HTTPS yardımı","Sertifika uyarısı görürseniz bu yönergeyi Antigravity’ye veya kendi yapay zekânıza yapıştırın.","HTTPS yardım komutunu kopyala"],
- de:["Hilfe zu lokalem HTTPS","Bei einer Zertifikatswarnung diese Anleitung in NextHome oder Ihre KI einfügen.","NextHome-Anleitung kopieren"],
- ar:["مساعدة HTTPS المحلية","عند ظهور تحذير الشهادة، الصق التعليمات في NextHome أو في مساعدك.","نسخ تعليمات NextHome"],
- ku:["Alîkariya HTTPS ya herêmî","Ger hişyariya sertîfîkayê hebe, rêwerzê li NextHome an AI-ya xwe bizeliqîne.","Rêwerza NextHome kopî bike"],
- es:["Ayuda con HTTPS local","Si aparece un aviso de certificado, pega las instrucciones en NextHome o en tu IA.","Copiar instrucciones de NextHome"],
- "zh-CN":["本地 HTTPS 帮助","若出现证书警告，请将说明粘贴到 NextHome 或自己的 AI。","复制 NextHome 说明"],
- ja:["ローカル HTTPS のヘルプ","証明書の警告が出たら、手順を NextHome または自分の AI に貼り付けてください。","NextHome の手順をコピー"]
+ de:["Hilfe zu lokalem HTTPS","Bei einer Zertifikatswarnung diese Anleitung in Ihren KI-Assistenten einfügen.","HTTPS-Hilfe kopieren"],
+ ar:["مساعدة HTTPS المحلية","عند ظهور تحذير الشهادة، الصق التعليمات في مساعدك.","نسخ تعليمات HTTPS"],
+ ku:["Alîkariya HTTPS ya herêmî","Ger hişyariya sertîfîkayê hebe, rêwerzê li AI-ya xwe bizeliqîne.","Rêwerza HTTPS kopî bike"],
+ es:["Ayuda con HTTPS local","Si aparece un aviso de certificado, pega las instrucciones en tu asistente de IA.","Copiar ayuda para HTTPS"],
+ "zh-CN":["本地 HTTPS 帮助","若出现证书警告，请将说明粘贴到自己的 AI。","复制 HTTPS 说明"],
+ ja:["ローカル HTTPS のヘルプ","証明書の警告が出たら、手順を 自分の AI に貼り付けてください。","HTTPS の手順をコピー"]
 };
 el("https-help-copy").onclick=async()=>{
   const output=el("https-help-output");
@@ -144,7 +168,7 @@ function refreshAICommand(){
     el("setup-ai-status").textContent="";
   }
 }
-el("domain").addEventListener("input",refreshAICommand);
+el("domain").addEventListener("input",()=>{refreshAICommand();saveDraft("profile");});
 el("setup-ai-copy").onclick=async()=>{
   refreshAICommand();
   const command=currentAICommand;
@@ -183,7 +207,7 @@ const harranSelected=()=>pick()==="organizations"&&reviewedDomain==="harran.edu.
 function openCredentials(host){
  el("chosen-domain").textContent=host;
  el("profile").hidden=true;el("institution-review").hidden=true;
- el("credentials").hidden=false;step(1);el("username").focus();
+ el("credentials").hidden=false;saveDraft("credentials");step(1);el("username").focus();
 }
 el("harran-source-start").onclick=()=>{
  if(harranSourceEnabled&&harranSelected()&&harranSourceState==="waiting")openCredentials("nextlife.harran.edu.tr");
@@ -263,18 +287,18 @@ async function loadCatalog(){
   }
 }
 el("setup-target").addEventListener("change",()=>{
- syncProfile();el("https-local-help").hidden=installTarget()!=="local";
+ syncProfile();el("https-local-help").hidden=installTarget()!=="local";saveDraft("profile");
 });
 el("profile-options").addEventListener("change",event=>{
   if(event.target.name==="institution")selectedInstitution=event.target.value;
-  syncProfile();
+  syncProfile();saveDraft("profile");
   if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
 });
 el("country").addEventListener("change",()=>{
   selectedCountry=el("country").value;
   selectedInstitution=null;
   el("organization-search").value="";
-  renderList();
+  renderList();saveDraft("profile");
 });
 el("organization-search").addEventListener("input",()=>renderList());
 const headers = {Authorization:"Bearer "+token};
@@ -316,7 +340,7 @@ function translate(){
   updateStepHeading();
   renderFinalReview();
 }
-el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();};
+el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();saveDraft(!el("credentials").hidden?"credentials":!el("institution-review").hidden?"institution":"profile");};
 function step(number){currentStep=number;translate();}
 async function json(path, body) {
   const response=await fetch(path, body === undefined ? {headers} : {
@@ -341,7 +365,7 @@ const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com
 el("next").onclick=()=>{
   if(!paired || installTarget()!=="local") return;
   if(pick()==="organizations" && org()) {
-    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;checkInstitution(reviewedDomain,true);return;
+    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;saveDraft("institution");checkInstitution(reviewedDomain,true);return;
   }
   if(pick()!=="default") return;
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
@@ -349,14 +373,14 @@ el("next").onclick=()=>{
   }
   openCredentials("nextlife."+chosenDomain());
 };
-el("institution-back").onclick=()=>{readinessRequest++;el("institution-review").hidden=true;el("profile").hidden=false;};
+el("institution-back").onclick=()=>{readinessRequest++;el("institution-review").hidden=true;el("profile").hidden=false;saveDraft("profile");};
 el("credentials-back").onclick=()=>{
  if(progressing)return;
  el("password").value=el("repeat").value="";
  el("credentials").hidden=true;
  el("profile").hidden=harranSelected();
  el("institution-review").hidden=!harranSelected();
- step(0);
+ saveDraft(harranSelected()?"institution":"profile");step(0);
 };
 const passwordTools = {
   en:["Show password","Hide password","Copy password","Password copied to the clipboard.","Could not copy. Show the password and copy it manually."],
@@ -503,9 +527,18 @@ function renderProgress(){
   el("checks-note").textContent=words[17];
   rows(el("checks-list"),["https","identity"].map((key,index)=>[words[15+index],null,coreProgress.checks[key]]));
 }
-async function poll() {
+async function poll(resume=false) {
   try{
-    const {state,progress,review,canOpenPilot,pilotHost}=await json("/api/status");
+    const {state,progress,review,canOpenPilot,pilotHost,harranSourceState:sourceState}=await json("/api/status");
+    if(resume&&state==="waiting"&&sourceState&&sourceState!=="waiting"){
+      document.querySelector('input[name="setup-target"][value="local"]').checked=true;
+      document.querySelector('input[name="install-profile"][value="organizations"]').checked=true;
+      reviewedDomain=selectedInstitution="harran.edu.tr";selectedCountry="tr";
+      harranSourceEnabled=true;harranSourceState=sourceState;progressing=true;
+      el("profile").hidden=true;el("credentials").hidden=true;el("institution-review").hidden=false;
+      showReview();step(2);if(sourceState==="running")pollHarranSource();
+      return state;
+    }
     lastInstallState=state;
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
@@ -531,6 +564,7 @@ async function poll() {
       step(3);
     }else if(state==="failed"){
       finishLandingTab(false);
+      el("profile").hidden=true;el("credentials").hidden=true;
       step(4); el("errors").hidden=false;
       el("report").textContent=JSON.stringify(await json("/api/report"),null,2);
       notice(6);
@@ -538,7 +572,8 @@ async function poll() {
       finishLandingTab(false);
       notice(7);
     }
-  }catch{notice(8);}
+    return state;
+  }catch{notice(8);return null;}
 }
 async function confirm(opened){
   if (el("approval").hidden) return;
@@ -598,5 +633,20 @@ async function changeReview(path){
 el("open-pilot").onclick=()=>changeReview("/api/open-pilot");
 el("confirm-browser-check").onclick=()=>changeReview("/api/confirm-browser-check");
 
-translate();
-if(paired)poll();
+async function initialize(){
+  const draft=restoreDraft();
+  if(candidate)saveDraft("profile");
+  translate();
+  if(!paired)return;
+  const state=await poll(true);
+  if(pick()==="organizations")await loadCatalog();
+  if(!draft||state!=="waiting"||currentStep!==0||installTarget()!=="local")return;
+  if(pick()==="default"&&draft.page==="credentials"){
+    openCredentials("nextlife."+chosenDomain());
+  }else if(pick()==="organizations"&&org()&&["institution","credentials"].includes(draft.page)){
+    reviewedDomain=org();showReview();
+    el("profile").hidden=true;el("institution-review").hidden=false;
+    await checkInstitution(reviewedDomain,draft.page==="credentials");
+  }
+}
+initialize();

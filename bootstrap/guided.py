@@ -69,7 +69,9 @@ class GuidedHandler(Handler):
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 state = self.server.gate.state()
+                source = getattr(self.server, "harran_source", None)
                 self.respond(200, {"state": state, "progress": self.server.progress.snapshot(state),
+                                   "harranSourceState": source.snapshot() if source is not None else None,
                                    "review": self.server.review, "canOpenPilot": self.server.can_open_pilot,
                                    "pilotHost": self.server.pilot_host() if state == "core_verified" else None})
             elif self.server.report.is_file():
