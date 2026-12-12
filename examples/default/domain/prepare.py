@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Write a private HTTPS Compose bundle without starting any services."""
+
+import argparse
+import ipaddress
+import json
+from pathlib import Path
+import re
+import secrets
+import subprocess
+
+from render import DEFAULT_DOMAIN, base_domain, render
+
+HERE = Path(__file__).resolve().parent
+
+
+def write_json(state, filename, value):
+    (state / filename).write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def check_certificate(certificate, key, hostnames):
+    cert_key = subprocess.run(
+        ["openssl", "x509", "-in", str(certificate), "-noout", "-pubkey"],
+        capture_output=True, check=True,
+    ).stdout
+    provided_key = subprocess.run(
+        ["openssl", "pkey", "-in", str(key), "-pubout", "-passin", "pass:"],
+        capture_output=True, check=True,
+    ).stdout
+    if cert_key != provided_key:
+        raise ValueError("Certificate and TLS private key do not match.")
+    for hostname in hostnames:
+        result = subprocess.run(
+            ["openssl", "x509", "-in", str(certificate), "-noout", "-checkhost", hostname],
+            capture_output=True, check=True, text=True,
+        )
+        if "does match certificate" not in result.stdout:
+            raise ValueError(f"The certificate does not cover {hostname}.")
+    if subprocess.run(
+        ["openssl", "x509", "-in", str(certificate), "-noout", "-checkend", "0"],
+        capture_output=True,
+    ).returncode:
+        raise ValueError("The certificate has expired.")
+
+
+PRIVATE_IPV4 = tuple(ipaddress.IPv4Network(cidr) for cidr in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+))
+
+
+def private_network(value):
+    try:
+        network = ipaddress.IPv4Network(value, strict=True)
+    except ValueError:
+        raise argparse.ArgumentTypeError("Use an aligned private IPv4 /24 CIDR.") from None
+    if network.prefixlen != 24 or not any(network.subnet_of(block) for block in PRIVATE_IPV4):
+        raise argparse.ArgumentTypeError("Use a /24 entirely within RFC 1918 private IPv4 space.")
+    return network
+
+
+def network_override(state, subnet):
+    lines = [f"# NEXTLIFE_NETWORK_CIDR={subnet}", "networks:"]
+    for name, child in zip(("edge", "identity", "database"), subnet.subnets(new_prefix=26)):
+        lines.extend((f"  {name}:", "    ipam:", "      config:", f"        - subnet: {child}",
+                      "    labels:", "      org.nextlife.state: ${NEXTLIFE_STATE_ID}"))
+    # This file is write-once. It leaves the original Compose bundle and secrets intact.
+    with (state / "network.override.yaml").open("x", encoding="utf-8") as out:
+        out.write("\n".join(lines) + "\n")
+
+
+def prepare(state, domain, certificate, key, listen_ip, subnet, project):
+    if project == "test-nextlife-setup" and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
+        raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
+    plan = render(domain)
+    check_certificate(certificate, key, plan["proxy"]["tlsHostnames"])
+    compose = (HERE / "compose.yaml").read_text(encoding="utf-8")
+    images = re.findall(r"^[ \t]+image:[ \t]+(\S+)[ \t]*$", compose, re.MULTILINE)
+    if len(images) != 3 or any(not re.fullmatch(r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", x)
+                               for x in images):
+        raise ValueError("All three Compose image references must have literal SHA-256 pins.")
+    template = (HERE / "gateway.conf").read_text(encoding="utf-8")
+    config = (
+        template.replace("__PORTAL_HOST__", plan["hosts"]["nextlife"])
+        .replace("__IDENTITY_HOST__", plan["hosts"]["nextid"])
+        .replace("__IDENTITY_ORIGIN__", plan["portal"]["auth"]["url"])
+    )
+    realm = plan["identity"]["realmPatch"]
+    realm["clients"] = [{
+        **realm.pop("client"),
+        "enabled": True,
+        "publicClient": True,
+        "protocol": "openid-connect",
+        "standardFlowEnabled": True,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+    }]
+    realm.update({
+        "enabled": True,
+        "displayName": "NextLife",
+        "loginTheme": "nextid",
+        "registrationAllowed": False,
+        "resetPasswordAllowed": False,
+        "roles": {"realm": [{"name": "nextid.view"}]},
+        "users": [{
+            "username": "nextlife-local-viewer",
+            "enabled": True,
+            "emailVerified": True,
+            "firstName": "NextLife",
+            "lastName": "Viewer",
+            "email": "viewer@example.invalid",
+            "realmRoles": ["nextid.view"],
+            "credentials": [{"type": "password", "value": "${NEXTLIFE_VIEWER_PASSWORD}",
+                             "temporary": False}],
+        }],
+    })
+    runtime = {
+        **plan["portal"],
+        "appName": "NextLife",
+        "production": True,
+        "apiBaseUrl": "/api",
+        "features": {"localUser": False, "globalSearch": False, "nextRoleMock": False},
+        "theme": {"provider": "nextdesign", "manifestUrl": "/api/nextdesign/theme",
+                  "fallbackManifestUrl": "/assets/nextdesign/theme-manifest.json"},
+    }
+    catalog = {
+        "institution": None,
+        "identity": "NextID",
+        "routing": {"portalBaseUrl": runtime["portalHomeUrl"], "homePath": "/home",
+                    "identityIssuer": plan["identity"]["issuer"]},
+        "modules": [],
+    }
+    # Never reuse an identity volume with a differently rendered hostname/credential set.
+    state.mkdir(mode=0o700, parents=False, exist_ok=False)
+    (state / "compose.yaml").write_text(compose, encoding="utf-8")
+    (state / "gateway.conf").write_text(config, encoding="utf-8")
+    (state / "fullchain.pem").write_bytes(certificate.read_bytes())
+    (state / "privkey.pem").write_bytes(key.read_bytes())
+    (state / "privkey.pem").chmod(0o600)
+    write_json(state, "runtime-config.json", runtime)
+    write_json(state, "realm.json", realm)
+    write_json(state, "module-catalog.json", catalog)
+    secret_keys = ("NEXTLIFE_DB_PASSWORD", "NEXTLIFE_ADMIN_PASSWORD", "NEXTLIFE_VIEWER_PASSWORD")
+    env = [f"NEXTLIFE_DOMAIN={domain}", f"NEXTLIFE_LISTEN_IP={listen_ip}",
+           f"NEXTLIFE_STATE_ID={secrets.token_hex(16)}"]
+    env += [f"{name}={secrets.token_hex(24)}" for name in secret_keys]
+    (state / "compose.env").write_text("\n".join(env) + "\n", encoding="utf-8")
+    (state / "compose.env").chmod(0o600)
+    if subnet is not None:
+        network_override(state, subnet)
+    if project == "test-nextlife-setup":
+        (state / "test-nextlife.bundle").touch(mode=0o600, exist_ok=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--domain", default=DEFAULT_DOMAIN, type=base_domain)
+    parser.add_argument("--state", type=Path, required=True, help="new private folder, outside Git")
+    parser.add_argument("--cert", type=Path, required=True, help="full TLS chain, PEM")
+    parser.add_argument("--key", type=Path, required=True, help="TLS private key, PEM")
+    parser.add_argument("--listen-ip", type=ipaddress.IPv4Address, default="127.0.0.1",
+                        help="host interface; default 127.0.0.1")
+    parser.add_argument("--network-cidr", type=private_network, metavar="PRIVATE_IPV4_24")
+    parser.add_argument("--project", default="hc-nextlife-domain",
+                        choices=("hc-nextlife", "hc-nextlife-domain", "test-nextlife-setup"))
+    args = parser.parse_args()
+    try:
+        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project)
+    except subprocess.CalledProcessError:
+        parser.exit(1, "OpenSSL could not validate the supplied TLS files. See README.\n")
+    except (ValueError, OSError) as err:
+        parser.exit(1, f"Could not prepare a new HTTPS bundle: {err}\n")
+    print(f"Prepared NextLife HTTPS settings for {args.domain}; no services started.")
+
+
+if __name__ == "__main__":
+    main()

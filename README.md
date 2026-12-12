@@ -1,0 +1,19 @@
+# NextSetup
+
+One entry point for installing NextLife on a Docker host. This repository contains the installer, an interactive local profile-check screen and a reproducible Default HTTPS core pilot. No institution configuration, account data, passwords or certificates belong in this public repository.
+
+| Profile | Status |
+| --- | --- |
+| Default | Local HTTPS pilot: NextLife gateway/frontend, NextID and PostgreSQL. Not the full 16-module deployment. |
+| Harran | Authorized NextConfig preflight only. The installer deliberately stops before starting services. |
+| Şanlıurfa Belediyesi | Inactive profile template; no installation. |
+
+## Interactive local preview
+
+Run `python3 wizard/setup_wizard.py`, then open `http://127.0.0.1:18620/`. Choose a profile, optionally enter a Default domain and check Docker. The screen does not install services or validate institutional credentials. This is not a hosted public wizard.
+
+## Installer
+
+Run `bash scripts/setup.sh --help`. For the isolated HTTPS pilot see [the isolated Default instructions](examples/default/domain/README.md), or [the original Setup guide](https://github.com/human-centered-computing/nextlife/blob/docs/setup-entrypoint/SETUP.md). Some pinned OCI images require authorized GHCR pull access. The public repo does not grant access to those packages. Production DNS and valid TLS require authority over the selected domain. The authorized institution preflight is documented [here](examples/institution/README.md).
+
+The installer source and its license are imported from [NextLife b7c95b4](https://github.com/human-centered-computing/nextlife/tree/b7c95b448088df7af1e47896769c978a30b12f60). Full installation, a hosted Setup wizard and automated handoff to the installed site are not complete.

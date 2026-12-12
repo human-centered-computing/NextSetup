@@ -1,0 +1,10 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextLife Setup</title><link rel="stylesheet" href="/setup.css"><script defer src="/setup.js"></script></head>
+<body><main><p class="eyebrow">NEXTLIFE · KURULUM</p><h1>Profilinizi seçin</h1><p>Docker hazırsa NextLife kurulumunu burada doğrulayın.</p>
+<form><fieldset><legend>Kurulum profili</legend>
+<label class="choice"><input type="radio" name="profile" value="default" checked><span><b>NextLife Default</b><small>Kurum hesabı gerektirmeyen başlangıç profili</small></span></label>
+<label class="choice"><input type="radio" name="profile" value="harran"><span><b>Harran</b><small>Yetkili kurum profili · tam kurulum bekliyor</small></span></label>
+<label class="choice"><input type="radio" name="profile" value="sanliurfa"><span><b>Şanlıurfa Belediyesi</b><small>Pasif kurum şablonu</small></span></label></fieldset>
+<label id="domainbox">Alan adı <input id="domain" type="text" placeholder="muratdelen.com" autocomplete="off" maxlength="253"></label>
+<button type="submit">Profili doğrula</button></form>
+<section id="result" aria-live="polite" hidden><h2 id="heading"></h2><p id="summary"></p><p id="next"></p><a id="guide" hidden href="https://github.com/human-centered-computing/nextlife/blob/docs/setup-entrypoint/SETUP.md#tek-giri%C5%9F-komutu-%C3%B6rnek-alan-ad%C4%B1yla-yerel-test">Yerel çekirdek testine ilerle</a></section>
+</main></body></html>

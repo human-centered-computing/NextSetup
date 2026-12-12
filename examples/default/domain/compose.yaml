@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: docker.io/library/postgres@sha256:081f1bc7bd5e143dbb6e487b710bbc27712cdcfaced4c071b8e47349aa1b4171
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: nextid
+      POSTGRES_USER: nextid
+      POSTGRES_PASSWORD: ${NEXTLIFE_DB_PASSWORD:?Run prepare.py first}
+    volumes:
+      - identity_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextid -d nextid"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  nextid:
+    image: ghcr.io/human-centered-computing/nextid@sha256:c5a46d47dc27b00d83bc063317ad8150f60831197d9a3a76462db81a1b6d0454
+    platform: linux/amd64
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/nextid
+      KC_DB_USERNAME: nextid
+      KC_DB_PASSWORD: ${NEXTLIFE_DB_PASSWORD:?Run prepare.py first}
+      KC_HOSTNAME: https://nextid.${NEXTLIFE_DOMAIN:?Run prepare.py first}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: nextlife-local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${NEXTLIFE_ADMIN_PASSWORD:?Run prepare.py first}
+      NEXTLIFE_VIEWER_PASSWORD: ${NEXTLIFE_VIEWER_PASSWORD:?Run prepare.py first}
+    networks: [identity, database]
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/nextlife-local-realm.json:ro
+    command: ["start", "--optimized", "--import-realm"]
+  gateway:
+    image: ghcr.io/human-centered-computing/nextdesign-frontend@sha256:df9c942bcee02a24c314f589da0413d03958449a6263bc8a819e7691fd1e8cc4
+    platform: linux/amd64
+    depends_on: [nextid]
+    networks: [edge, identity]
+    ports:
+      - "${NEXTLIFE_LISTEN_IP:-127.0.0.1}:443:443"
+    volumes:
+      - ./runtime-config.json:/usr/share/nginx/html/assets/runtime-config.json:ro
+      - ./module-catalog.json:/usr/share/nginx/html/assets/module-catalog.json:ro
+      - ./gateway.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./fullchain.pem:/run/nextlife-tls/fullchain.pem:ro
+      - ./privkey.pem:/run/nextlife-tls/privkey.pem:ro
+networks:
+  edge:
+    labels:
+      org.nextlife.state: ${NEXTLIFE_STATE_ID:?Run prepare.py first}
+  identity:
+    internal: true
+    labels:
+      org.nextlife.state: ${NEXTLIFE_STATE_ID:?Run prepare.py first}
+  database:
+    internal: true
+    labels:
+      org.nextlife.state: ${NEXTLIFE_STATE_ID:?Run prepare.py first}
+volumes:
+  identity_data:
+    labels:
+      org.nextlife.state: ${NEXTLIFE_STATE_ID:?Run prepare.py first}
