@@ -24,8 +24,24 @@ def load_profiles(path):
     if not isinstance(value, dict) or set(value) != {"schemaVersion", "profiles"} or value["schemaVersion"] != 1:
         raise ValueError("CATALOG_UNAVAILABLE")
     profiles = value["profiles"]
-    if not isinstance(profiles, list) or not all(isinstance(item, dict) and set(item) == {"domain"} and
-           isinstance(item["domain"], str) and DOMAIN.fullmatch(item["domain"]) and
-           item["domain"] != DEFAULT_DOMAIN for item in profiles):
+    if not isinstance(profiles, list):
         raise ValueError("CATALOG_UNAVAILABLE")
-    return [{"domain": domain} for domain in sorted({i["domain"] for i in profiles})]
+    locales = {"en", "tr", "de", "ar", "ku", "es", "zh-CN", "ja"}
+    result = {}
+    for item in profiles:
+        if not isinstance(item, dict) or set(item) not in ({"domain"}, {"domain", "translations"}):
+            raise ValueError("CATALOG_UNAVAILABLE")
+        domain = item["domain"]
+        if (not isinstance(domain, str) or not DOMAIN.fullmatch(domain) or
+                domain == DEFAULT_DOMAIN or domain in result):
+            raise ValueError("CATALOG_UNAVAILABLE")
+        if "translations" in item:
+            translations = item["translations"]
+            if not isinstance(translations, dict) or set(translations) != locales:
+                raise ValueError("CATALOG_UNAVAILABLE")
+            for labels in translations.values():
+                if (not isinstance(labels, dict) or set(labels) != {"name", "description"}
+                        or any(not isinstance(text,str) or not 0 < len(text) <= 300 for text in labels.values())):
+                    raise ValueError("CATALOG_UNAVAILABLE")
+        result[domain] = item
+    return [result[domain] for domain in sorted(result)]

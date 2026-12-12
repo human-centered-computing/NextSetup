@@ -15,7 +15,8 @@ const org = () => document.querySelector("input[name=institution]:checked")?.val
 const language = () => el("language").value;
 const orgWords = () => organizationLabels[language()] || organizationLabels.en;
 const normalize = text => text.toLocaleLowerCase("tr").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
-const nameOf = domain => domain.split(".")[0].replace(/-/g," ");
+const labelsFor = row => row?.translations?.[language()] || row?.translations?.en || null;
+const labelsText = row => Object.values(row.translations || {}).map(x=>x.name).join(" ");
 function syncProfile(){
   const other=pick()==="organizations";
   el("organizations").hidden=!other;
@@ -28,11 +29,14 @@ function renderList() {
   const q=normalize(el("organization-search").value.trim());
   const list=el("organization-list");
   list.replaceChildren();
-  const matched=institutions.filter(x=>normalize(x.domain+" "+nameOf(x.domain)).includes(q));
+  const matched=institutions.filter(x=>normalize(x.domain+" "+labelsText(x)).includes(q));
   for(const item of matched) {
     const label=document.createElement("label");label.className="profile-option";
     const radio=document.createElement("input");radio.type="radio";radio.name="institution";radio.value=item.domain;radio.checked=item.domain===selected;
-    const domain=document.createElement("span");domain.textContent=item.domain;
+    const domain=document.createElement("span");
+    const labels=labelsFor(item);
+    domain.textContent=labels?.name || item.domain;
+    if(labels) {const info=document.createElement("small");info.textContent=item.domain+" · "+labels.description;domain.append(info);}
     label.append(radio,domain);list.append(label);
   }
   showCatalogStatus();syncProfile();
@@ -68,7 +72,7 @@ function translate(){
   ["organizations-label","search-label","institution-title","institution-note","institution-back"].forEach((id,i)=>{
     el(id).textContent=orgWords()[[0,1,6,7,8][i]];
   });
-  showCatalogStatus();syncProfile();
+  if(catalogState==="ready")renderList(); else {showCatalogStatus();syncProfile();}
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
@@ -90,7 +94,8 @@ const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com
 el("next").onclick=()=>{
   if(!paired) return;
   if(pick()==="organizations" && org()) {
-    el("institution-name").textContent=org();el("profile").hidden=true;el("institution-review").hidden=false;return;
+    const domain=org(), row=institutions.find(item=>item.domain===domain);
+    el("institution-name").textContent=labelsFor(row)?.name ? labelsFor(row).name+" · "+domain : domain;el("profile").hidden=true;el("institution-review").hidden=false;return;
   }
   if(pick()!=="default") return;
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
