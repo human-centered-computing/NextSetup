@@ -51,7 +51,8 @@ class GuidedHandler(Handler):
             if self.path == "/api/status":
                 state = self.server.gate.state()
                 self.respond(200, {"state": state, "progress": self.server.progress.snapshot(state),
-                                   "review": self.server.review, "canOpenPilot": self.server.can_open_pilot})
+                                   "review": self.server.review, "canOpenPilot": self.server.can_open_pilot,
+                                   "pilotHost": self.server.pilot_host() if state == "core_verified" else None})
             elif self.server.report.is_file():
                 self.respond(200, self.server.report.read_bytes())
             else:
@@ -153,25 +154,30 @@ def main():
         with (directory / "landing.log").open("w") as log:
             command(["bash", "bootstrap/check-public-landing.sh", domain], env,
                     stdout=log, stderr=log, timeout=180)
+    pilot_domain = None
     def core(prepared):
-        _, operator = prepared
+        nonlocal pilot_domain
+        domain, operator = prepared
+        portal_host, identity_host = f"nextlife.{domain}", f"nextid.{domain}"
         with (directory / "core.log").open("w") as log:
             command(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                     "-keyout", str(key), "-out", str(cert), "-subj", "/CN=nextlife.example.test",
-                     "-addext", "subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
+                     "-keyout", str(key), "-out", str(cert), "-subj", "/CN=NextLife local setup",
+                     "-addext", f"subjectAltName=DNS:{portal_host},DNS:{identity_host}"],
                     env, stdout=log, stderr=log, timeout=20)
-            prepare(state, "example.test", cert, key, ipaddress.IPv4Address("127.0.0.1"),
-                    available_pilot_network(env), project, True, operator)
-            command(["bash", "scripts/setup.sh", "--profile", "default", "--non-interactive", "--domain",
-                     "example.test", "--test", "--test-project", project, "--state", str(state),
-                     "--ca-file", str(cert)], {**env, "COMPOSE_PROGRESS":"plain", "NEXTSETUP_PROGRESS":"1"},
+            prepare(state, domain, cert, key, ipaddress.IPv4Address("127.0.0.1"),
+                    available_pilot_network(env), project, True, operator, guided_local=True)
+            command(["bash", "examples/default/domain/install.sh", str(state), "--ca-file", str(cert)],
+                    {**env, "COMPOSE_PROGRESS":"plain", "NEXTSETUP_PROGRESS":"1",
+                     "NEXTSETUP_GUIDED_LOCAL":"1", "NEXTLIFE_SETUP_PROJECT":project},
                     stdout=log, stderr=log, timeout=600)
+            pilot_domain = domain
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
         server.progress = InstallProgress(directory / "core.log", project)
         server.can_open_pilot = browser_available()
         server.review = "pending"
-        server.open_pilot = lambda: open_pilot(cert, directory, command, env)
+        server.open_pilot = lambda: open_pilot(cert, directory, command, env, pilot_domain)
+        server.pilot_host = lambda: f"nextlife.{pilot_domain}"
         server.catalog_file = args.test_catalog or ROOT / "bootstrap" / "catalog.json"
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)

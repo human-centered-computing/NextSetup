@@ -59,7 +59,13 @@ domain=$(sed -n 's/^NEXTLIFE_DOMAIN=//p' "$config")
 bind=$(sed -n 's/^NEXTLIFE_LISTEN_IP=//p' "$config")
 [[ "$state_id" =~ ^[0-9a-f]{32}$ ]] || { echo "Invalid private Compose bundle." >&2; exit 1; }
 [[ "$domain" =~ ^[a-z0-9.-]+$ && "$bind" =~ ^[0-9.]+$ ]] || { echo "Invalid generated host settings." >&2; exit 1; }
-if [[ "$project" == test-nextlife-* && ( "$bind" != 127.0.0.1 || "$domain" != *.test ) ]]; then
+guided_local=false
+if [[ ${NEXTSETUP_GUIDED_LOCAL:-0} == 1 && "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 &&
+      -f "$state/compose.stage1.yaml" && -f "$state/guided-local-domain" &&
+      "$domain" == "$(cat "$state/guided-local-domain")" ]]; then
+  guided_local=true
+fi
+if [[ "$project" == test-nextlife-* && ( "$bind" != 127.0.0.1 || ( "$domain" != *.test && "$guided_local" != true ) ) ]]; then
   echo "Test mode requires 127.0.0.1 and a reserved .test domain." >&2
   exit 2
 fi
@@ -128,7 +134,7 @@ while IFS= read -r network; do
 done <<<"$networks"
 compose=(docker compose -p "$project" --env-file "$config" -f "$state/compose.yaml")
 if [[ -f "$state/compose.stage1.yaml" ]]; then
-  [[ "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 && "$domain" == *.test ]] || exit 2
+  [[ "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 && ( "$domain" == *.test || "$guided_local" == true ) ]] || exit 2
   compose+=(-f "$state/compose.stage1.yaml")
 fi
 if [[ -f "$override" ]]; then compose+=(-f "$override"); fi

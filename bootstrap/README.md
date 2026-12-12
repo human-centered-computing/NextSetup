@@ -28,4 +28,4 @@ Kurum listesinin kaynağı NextConfig ana dalındaki `NextCatalog/index.json`, `
 
 ### Son adım: yerel tarayıcı kontrolü
 
-Mac’te kurucu, yerel HTTPS ve NextID adresleri hazır olduğunda ayrı bir Chrome test penceresi açabilir. Yalnızca `nextlife.example.test` ve `nextid.example.test` test adresleri yerel makineye eşlenir ve yalnızca ilgili test sertifikasının anahtarı kabul edilir. Chrome’un normal profili, sistem DNS’i ve güven deposu değişmez. Kullanıcı, kurulumda oluşturduğu yerel hesapla giriş ve çıkışı doğrular; bu adım üretim DNS’i, NextMonitor devri veya diğer modüllerin kurulumu sayılmaz.
+Mac’te kurucu, yerel HTTPS ve NextID adresleri hazır olduğunda ayrı bir Chrome test penceresi açabilir. Seçilen alan adından türeyen `nextlife.<alan-adı>` ve `nextid.<alan-adı>` yalnızca bu pencerede yerel makineye eşlenir. Diğer alan adlarının çözümü bu pencerede kapalıdır ve yalnızca ilgili test sertifikasının anahtarı kabul edilir. Chrome’un normal profili, sistem DNS’i ve güven deposu değişmez. Kullanıcı, kurulumda oluşturduğu yerel hesapla giriş ve çıkışı doğrular; bu adım üretim DNS’i, NextMonitor devri veya diğer modüllerin kurulumu sayılmaz.

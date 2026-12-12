@@ -107,9 +107,12 @@ def read_operator(stream):
                                                 "additionalParameters": {}})}
 
 
-def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False, operator=None):
+def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False, operator=None, *, guided_local=False):
     project_name(project)
-    if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
+    domain = base_domain(domain)
+    if guided_local and (not stage1 or not project.startswith("test-nextlife-session-") or str(listen_ip) != "127.0.0.1"):
+        raise ValueError("Guided local setup requires a fresh loopback pilot.")
+    if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or (not domain.endswith(".test") and not guided_local)):
         raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
     if stage1 and (not project.startswith("test-nextlife-session-") or subnet is None):
         raise ValueError("Stage 1 requires a fresh named loopback test project and explicit test subnet.")
@@ -221,6 +224,8 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
     (state / "compose.env").chmod(0o600)
     if subnet is not None:
         network_override(state, subnet, stage1)
+    if guided_local:
+        (state / "guided-local-domain").write_text(domain+"\n", encoding="ascii")
     if project.startswith("test-nextlife-"):
         (state / "test-nextlife.bundle").touch(mode=0o600, exist_ok=False)
 

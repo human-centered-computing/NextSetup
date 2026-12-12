@@ -281,7 +281,7 @@ function renderProgress(){
 }
 async function poll() {
   try{
-    const {state,progress,review,canOpenPilot}=await json("/api/status");
+    const {state,progress,review,canOpenPilot,pilotHost}=await json("/api/status");
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
       if(state==="starting_core"){
@@ -302,7 +302,7 @@ async function poll() {
     }else if(state==="core_verified"){
       finishLandingTab(false);
       el("profile").hidden=true;el("credentials").hidden=true;el("approval").hidden=true;
-      pilotReview=review||"pending";pilotAvailable=canOpenPilot===true;currentNotice=null;el("status").textContent="";
+      pilotReview=review||"pending";pilotLocalHost=pilotHost||"";pilotAvailable=canOpenPilot===true;currentNotice=null;el("status").textContent="";
       step(3);
     }else if(state==="failed"){
       finishLandingTab(false);
@@ -334,7 +334,7 @@ const finalText={
   "zh-CN":["还剩 4 步","还剩 3 步","还剩 2 步","最后一步","在 Chrome 中验证 NextLife","打开本地 NextLife","登录之前创建的账户，打开主页／应用，然后退出。","登录和退出成功","您已确认本地浏览器检查。","这不会验证公共 DNS，也不会进入 NextMonitor。","无法打开独立的 Chrome 窗口。","此操作目前支持安装了 Google Chrome 的 macOS。","正在打开 Chrome…","本地安装已检查"],
   ja:["あと4ステップ","あと3ステップ","あと2ステップ","最後のステップ","ChromeでNextLifeを確認","ローカルNextLifeを開く","作成したアカウントでログインし、ホーム／アプリを開いてからログアウトしてください。","ログインとログアウトを確認","ローカルのブラウザー確認が完了しました。","公開DNSの確認やNextMonitorへの移行は行いません。","分離したChromeウィンドウを開けませんでした。","現在はGoogle Chromeを備えたmacOSで利用できます。","Chromeを起動中…","ローカルインストールを確認済み"]
 };
-let pilotReview="pending", pilotAvailable=false, pilotNotice=null, pilotAction=false;
+let pilotReview="pending", pilotLocalHost="", pilotAvailable=false, pilotNotice=null, pilotAction=false;
 const finalWords=()=>finalText[language()]||finalText.en;
 function updateStepHeading(){
   const words=guidedLocales[language()];
@@ -348,6 +348,7 @@ function renderFinalReview(){
   if(currentStep!==3)return;
   el("review-title").textContent=words[4];
   el("review-guide").textContent=words[6];
+  el("review-host").textContent=pilotLocalHost;
   el("open-pilot").textContent=words[5];
   el("open-pilot").disabled=pilotAction||!pilotAvailable;
   el("confirm-browser-check").textContent=words[7];
