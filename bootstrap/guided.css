@@ -13,3 +13,9 @@
 .progress-badge[data-state="downloading"],.progress-badge[data-state="downloaded"],.progress-badge[data-state="checking"],.progress-badge[data-state="starting"]{background:#fff0bc;color:#684a04}
 .progress-badge[data-state="ready"],.progress-badge[data-state="passed"]{background:#d7f5df;color:#18532d}
 .progress-badge[data-state="failed"]{background:#8e2637;color:#fff}
+
+#steps-left{display:inline-block;margin:18px 0 0;padding:3px 10px;border-radius:999px;background:#e1f4ed;font-weight:700}
+#steps-left:empty{display:none}
+#steps-left+h1{margin-top:10px}
+#final-review button{margin-inline-end:6px}
+#review-result:empty{display:none}

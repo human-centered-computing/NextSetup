@@ -25,3 +25,7 @@ Bu adımda yalnız herkese açık tanıtım ve statik dosyaları açılır. `/ho
 ## Paketli kurum kataloğu
 
 Kurum listesinin kaynağı NextConfig ana dalındaki `NextCatalog/index.json`, `countries.json` ve her ülkenin sekiz dildeki katalog dosyalarıdır. NextConfig’te onaylı liste değiştiğinde `python3 scripts/export-setup-catalog.py --with-countries` çalıştırılır, yalnız yayımlanması onaylanan katalog bilgilerini içeren çıktı buradaki `bootstrap/catalog.json` dosyasına alınır ve yeni NextSetup sürümüyle yayımlanır. Yükleyici diline göre ülke adları, kurum adları ve açıklamaları güncellenir. Dil değişince seçili ülke değişmez; ilk ülke Türkiye’dir. NextLife Default herhangi bir ülkeye bağlı değildir. Kurulum sırasında GitHub’a katalog isteği yapılmaz. Kurum yapılandırmaları ve test profilleri bu pakete eklenmez.
+
+### Son adım: yerel tarayıcı kontrolü
+
+Mac’te kurucu, yerel HTTPS ve NextID adresleri hazır olduğunda ayrı bir Chrome test penceresi açabilir. Yalnızca `nextlife.example.test` ve `nextid.example.test` test adresleri yerel makineye eşlenir ve yalnızca ilgili test sertifikasının anahtarı kabul edilir. Chrome’un normal profili, sistem DNS’i ve güven deposu değişmez. Kullanıcı, kurulumda oluşturduğu yerel hesapla giriş ve çıkışı doğrular; bu adım üretim DNS’i, NextMonitor devri veya diğer modüllerin kurulumu sayılmaz.

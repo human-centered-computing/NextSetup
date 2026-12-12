@@ -107,7 +107,8 @@ function translate(){
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
-  el("heading").textContent=(currentStep===4?"":(currentStep+1)+". ")+(currentStep===3&&coreProgress&&!coreProgress.complete?(progressText[lang]||progressText.en)[5]:currentStep===2&&coreProgress?(progressText[lang]||progressText.en)[0]:words[11+currentStep]);
+  updateStepHeading();
+  renderFinalReview();
 }
 el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();};
 function step(number){currentStep=number;translate();}
@@ -280,25 +281,29 @@ function renderProgress(){
 }
 async function poll() {
   try{
-    const {state,progress}=await json("/api/status");
+    const {state,progress,review,canOpenPilot}=await json("/api/status");
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
-      if(progress.phase==="verifying" && state==="starting_core"){
-        currentStep=3;el("heading").textContent="4. "+(progressText[language()]||progressText.en)[5];
+      if(state==="starting_core"){
+        currentStep=2;
+        el("profile").hidden=true;
+        el("credentials").hidden=true;
+        updateStepHeading();
       }
-      if(currentStep===2)el("heading").textContent="3. "+(progressText[language()]||progressText.en)[0];
       renderProgress();
     }
     if (state==="starting_landing" || state==="starting_core") {
-      if(state==="starting_landing")notice(2);
+      if(state==="starting_landing"){el("profile").hidden=true;el("credentials").hidden=true;currentStep=2;notice(2);}
       else if(!progress)notice(3);
       else {currentNotice=null;el("status").textContent="";}
       setTimeout(poll,900);
     }else if(state==="awaiting_landing_confirmation"){
-      el("approval").hidden=false;finishLandingTab(true);notice(4);
+      el("profile").hidden=true;el("credentials").hidden=true;el("approval").hidden=false;currentStep=2;finishLandingTab(true);notice(4);
     }else if(state==="core_verified"){
+      finishLandingTab(false);
+      el("profile").hidden=true;el("credentials").hidden=true;el("approval").hidden=true;
+      pilotReview=review||"pending";pilotAvailable=canOpenPilot===true;currentNotice=null;el("status").textContent="";
       step(3);
-      notice(5);
     }else if(state==="failed"){
       finishLandingTab(false);
       step(4); el("errors").hidden=false;
@@ -319,4 +324,52 @@ async function confirm(opened){
 el("yes").onclick=()=>confirm(true);
 el("no").onclick=()=>confirm(false);
 
+const finalText={
+  en:["4 steps left","3 steps left","2 steps left","Final step","Check NextLife in Chrome","Open local NextLife","Sign in with the account you created. Open Home / Applications, then sign out.","Sign-in and sign-out worked","Local browser check confirmed by you.","This test does not verify public DNS or continue into NextMonitor.","The isolated Chrome window could not open.","This action is currently available on macOS with Google Chrome.","Opening Chrome…","Local setup checked"],
+  tr:["4 adım kaldı","3 adım kaldı","2 adım kaldı","Son adım","NextLife’ı Chrome’da doğrulayın","Yerel NextLife’ı aç","Oluşturduğunuz hesapla giriş yapın. Ana Sayfa / Uygulamalar’ı açıp ardından çıkış yapın.","Giriş ve çıkış çalıştı","Yerel tarayıcı testini onayladınız.","Bu test canlı DNS’i doğrulamaz ve NextMonitor’a geçmez.","Ayrı Chrome penceresi açılamadı.","Bu işlem şu anda Google Chrome yüklü Mac’lerde kullanılabilir.","Chrome açılıyor…","Yerel kurulum doğrulandı"],
+  de:["Noch 4 Schritte","Noch 3 Schritte","Noch 2 Schritte","Letzter Schritt","NextLife in Chrome prüfen","Lokales NextLife öffnen","Mit dem erstellten Konto anmelden, Home / Anwendungen öffnen und abmelden.","An- und Abmeldung erfolgreich","Sie haben die lokale Browserprüfung bestätigt.","Öffentliches DNS und NextMonitor sind nicht Teil dieses Tests.","Das separate Chrome-Fenster konnte nicht geöffnet werden.","Diese Aktion ist derzeit auf macOS mit Google Chrome verfügbar.","Chrome wird geöffnet…","Lokale Installation geprüft"],
+  ar:["تبقّت 4 خطوات","تبقّت 3 خطوات","تبقّت خطوتان","الخطوة الأخيرة","تحقق من NextLife في Chrome","فتح NextLife المحلي","سجّل الدخول بالحساب الذي أنشأته، وافتح الصفحة الرئيسية أو التطبيقات ثم سجّل الخروج.","نجح تسجيل الدخول والخروج","أكدتَ فحص المتصفح المحلي.","لا يتحقق هذا الاختبار من DNS العام ولا ينتقل إلى NextMonitor.","تعذر فتح نافذة Chrome المنفصلة.","هذا الإجراء متاح حاليًا على macOS مع Google Chrome.","جارٍ فتح Chrome…","تم التحقق من التثبيت المحلي"],
+  ku:["4 gav mane","3 gav mane","2 gav mane","Gava dawî","NextLife di Chrome de kontrol bike","NextLife ya herêmî veke","Bi hesabê xwe têkeve, Mal / Sepanan veke û derkeve.","Têketin û derketin serkeftî bûn","Te kontrola geroka herêmî piştrast kir.","Ev test DNS a giştî kontrol nake û derbasî NextMonitor nabe.","Paceya Chrome ya cuda venebû.","Bi Google Chrome li ser macOS tê bikaranîn.","Chrome vedibe…","Sazkirina herêmî hat kontrolkirin"],
+  es:["Quedan 4 pasos","Quedan 3 pasos","Quedan 2 pasos","Último paso","Comprueba NextLife en Chrome","Abrir NextLife local","Inicia sesión con la cuenta creada, abre Inicio / Aplicaciones y cierra sesión.","El inicio y el cierre de sesión funcionaron","Has confirmado la comprobación local.","Esta prueba no verifica el DNS público ni abre NextMonitor.","No se pudo abrir la ventana independiente de Chrome.","Disponible actualmente en macOS con Google Chrome.","Abriendo Chrome…","Instalación local comprobada"],
+  "zh-CN":["还剩 4 步","还剩 3 步","还剩 2 步","最后一步","在 Chrome 中验证 NextLife","打开本地 NextLife","登录之前创建的账户，打开主页／应用，然后退出。","登录和退出成功","您已确认本地浏览器检查。","这不会验证公共 DNS，也不会进入 NextMonitor。","无法打开独立的 Chrome 窗口。","此操作目前支持安装了 Google Chrome 的 macOS。","正在打开 Chrome…","本地安装已检查"],
+  ja:["あと4ステップ","あと3ステップ","あと2ステップ","最後のステップ","ChromeでNextLifeを確認","ローカルNextLifeを開く","作成したアカウントでログインし、ホーム／アプリを開いてからログアウトしてください。","ログインとログアウトを確認","ローカルのブラウザー確認が完了しました。","公開DNSの確認やNextMonitorへの移行は行いません。","分離したChromeウィンドウを開けませんでした。","現在はGoogle Chromeを備えたmacOSで利用できます。","Chromeを起動中…","ローカルインストールを確認済み"]
+};
+let pilotReview="pending", pilotAvailable=false, pilotNotice=null, pilotAction=false;
+const finalWords=()=>finalText[language()]||finalText.en;
+function updateStepHeading(){
+  const words=guidedLocales[language()];
+  el("steps-left").textContent=currentStep===4||pilotReview==="confirmed"?"":finalWords()[currentStep];
+  el("heading").textContent=currentStep===3?(pilotReview==="confirmed"?finalWords()[13]:finalWords()[4]):
+    currentStep===2&&coreProgress?(coreProgress.phase==="verifying"?(progressText[language()]||progressText.en)[5]:(progressText[language()]||progressText.en)[0]):words[11+currentStep];
+}
+function renderFinalReview(){
+  const words=finalWords();
+  el("final-review").hidden=currentStep!==3;
+  if(currentStep!==3)return;
+  el("review-title").textContent=words[4];
+  el("review-guide").textContent=words[6];
+  el("open-pilot").textContent=words[5];
+  el("open-pilot").disabled=pilotAction||!pilotAvailable;
+  el("confirm-browser-check").textContent=words[7];
+  el("confirm-browser-check").disabled=pilotAction||pilotReview!=="browser_opened";
+  el("review-result").textContent=pilotReview==="confirmed"?words[8]:!pilotAvailable?words[11]:
+    pilotNotice!==null?words[pilotNotice]:"";
+  el("review-scope").textContent=words[9];
+}
+async function changeReview(path){
+  if(pilotAction)return;
+  pilotAction=true;pilotNotice=path==="/api/open-pilot"?12:null;renderFinalReview();
+  try {
+    const result=await json(path,{});
+    pilotReview=result.review;pilotNotice=null;
+  } catch {
+    pilotNotice=10;
+  } finally {
+    pilotAction=false;updateStepHeading();renderFinalReview();
+  }
+}
+el("open-pilot").onclick=()=>changeReview("/api/open-pilot");
+el("confirm-browser-check").onclick=()=>changeReview("/api/confirm-browser-check");
+
 translate();
+if(paired)poll();

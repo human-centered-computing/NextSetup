@@ -14,6 +14,7 @@ from urllib.parse import urlsplit, parse_qs
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
 from install_progress import InstallProgress
+from pilot_browser import available as browser_available, open_pilot
 from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
@@ -49,7 +50,8 @@ class GuidedHandler(Handler):
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 state = self.server.gate.state()
-                self.respond(200, {"state": state, "progress": self.server.progress.snapshot(state)})
+                self.respond(200, {"state": state, "progress": self.server.progress.snapshot(state),
+                                   "review": self.server.review, "canOpenPilot": self.server.can_open_pilot})
             elif self.server.report.is_file():
                 self.respond(200, self.server.report.read_bytes())
             else:
@@ -61,6 +63,28 @@ class GuidedHandler(Handler):
         origin = f"http://127.0.0.1:{self.server.server_port}"
         if not self._host() or self.headers.get("Origin") != origin or not self._paired():
             self.respond(403, {})
+            return
+        if self.path in {"/api/open-pilot", "/api/confirm-browser-check"}:
+            if (self.headers.get("Content-Length") != "2" or self.rfile.read(2) != b"{}"):
+                self.respond(422, {})
+                return
+            if self.server.gate.state() != "core_verified":
+                self.respond(409, {})
+                return
+            if self.path == "/api/open-pilot":
+                try:
+                    self.server.open_pilot()
+                except Exception:
+                    self.respond(503, {"error": "LOCAL_CHROME_UNAVAILABLE"})
+                    return
+                if self.server.review != "confirmed":
+                    self.server.review = "browser_opened"
+            elif self.server.review != "browser_opened":
+                self.respond(409, {})
+                return
+            else:
+                self.server.review = "confirmed"
+            self.respond(200, {"review": self.server.review})
             return
         if self.path not in {"/api/start", "/api/confirm"}:
             self.respond(404, {})
@@ -145,6 +169,9 @@ def main():
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
         server.progress = InstallProgress(directory / "core.log", project)
+        server.can_open_pilot = browser_available()
+        server.review = "pending"
+        server.open_pilot = lambda: open_pilot(cert, directory, command, env)
         server.catalog_file = args.test_catalog or ROOT / "bootstrap" / "catalog.json"
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)

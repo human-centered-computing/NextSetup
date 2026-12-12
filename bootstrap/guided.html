@@ -2,7 +2,7 @@
 <title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/guided.js" defer></script>
 <main>
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
-<h1 id="heading">1. Kurulum profili</h1>
+<p id="steps-left"></p><h1 id="heading">Installation profile</h1>
 <section id="profile">
 <fieldset id="profile-options">
 <legend id="profile-legend">Choose a profile</legend>
@@ -54,6 +54,14 @@
 <p id="progress-phase" role="status"></p>
 <ul id="module-progress"></ul>
 <div id="checks-progress" hidden><h3 id="checks-title"></h3><ul id="checks-list"></ul><p id="checks-note"></p></div>
+</section>
+<section id="final-review" hidden aria-labelledby="review-title">
+<h2 id="review-title">Check NextLife in Chrome</h2>
+<p id="review-guide"></p>
+<button type="button" id="open-pilot">Open local NextLife</button>
+<button type="button" id="confirm-browser-check" disabled>Confirm sign-in and sign-out</button>
+<p id="review-result" role="status"></p>
+<p id="review-scope"></p>
 </section>
 <section id="errors" hidden><h2>Error Reports</h2><pre id="report"></pre></section>
 <p id="status" aria-live="polite"></p>
