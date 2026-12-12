@@ -57,6 +57,51 @@ function showReview(){
   const row=institutions.find(item=>item.domain===reviewedDomain);
   el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
 }
+const setupGuidance = {
+  en:["How would you like to continue?","Continue on my own","Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.","Continue with NextHumanAI ↗","Give the public link to your AI. It asks for missing choices and requires your approval before making changes. Do not share the private setup link or your password."],
+  tr:["Nasıl devam etmek istersiniz?","Kendim devam et","Aşağıdan profilinizi seçin. NextSetup, bu bilgisayarda gereken değişiklikleri başlamadan önce açıklar. Siz onay vermeden modüller başlamaz.","NextHumanAI ile devam et ↗","Açık bağlantıyı kendi yapay zekânıza verin. Eksik tercihleri sorar ve değişiklik yapmadan önce onayınızı ister. Özel kurulum bağlantısını veya parolanızı paylaşmayın."],
+  de:["Wie möchten Sie fortfahren?","Selbst fortfahren","Profil unten auswählen. NextSetup erklärt lokale Änderungen vorab. Module starten erst nach Ihrer Zustimmung.","Mit NextHumanAI fortfahren ↗","Die KI prüft dieselben Voraussetzungen und benötigt Ihre Zustimmung. Geben Sie weder den privaten Link noch Ihr Passwort weiter."],
+  ar:["كيف تريد المتابعة؟","المتابعة بنفسي","اختر ملفًا أدناه. يشرح NextSetup التغييرات المحلية قبل البدء. لن تبدأ الوحدات دون موافقتك.","المتابعة باستخدام NextHumanAI ↗","يتحقق الذكاء الاصطناعي من المتطلبات نفسها ويطلب موافقتك. لا تشارك رابط الإعداد الخاص أو كلمة المرور."],
+  ku:["Hûn dixwazin çawa bidomînin?","Ez bi xwe bidomînim","Li jêr profîlek hilbijêrin. NextSetup guherînên herêmî berî destpêkê rave dike. Modul bêyî pejirandina we dest pê nakin.","Bi NextHumanAI bidomînin ↗","AI heman şertan kontrol dike û pejirandina we dixwaze. Girêdana taybet an şîfreya xwe parve nekin."],
+  es:["¿Cómo desea continuar?","Continuar por mi cuenta","Seleccione un perfil. NextSetup explica los cambios locales antes de empezar. Ningún módulo se inicia sin su confirmación.","Continuar con NextHumanAI ↗","La IA comprueba los mismos requisitos y pide su aprobación. No comparta el enlace privado ni su contraseña."],
+  "zh-CN":["如何继续？","自行继续","在下方选择配置。NextSetup 会先说明本机需要的更改。未经确认，不会启动模块。","使用 NextHumanAI 继续 ↗","AI 会检查相同的前提条件，并在更改前征求您的同意。请勿分享私有安装链接或密码。"],
+  ja:["どの方法で続行しますか？","自分で続ける","下からプロファイルを選んでください。NextSetup は開始前に本機で必要な変更を説明します。承認なしでモジュールは起動しません。","NextHumanAI で続行 ↗","AI は同じ要件を確認し、変更前に承認を求めます。非公開のセットアップリンクやパスワードを共有しないでください。"]
+};
+const aiCopyLabels = {
+  en:["Copy the public link for my AI","Public link copied. Paste it into your AI chat.","Copy the selected public link."],
+  tr:["Yapay zekâm için açık bağlantıyı kopyala","Açık bağlantı kopyalandı. Yapay zekâ sohbetinize yapıştırın.","Seçili açık bağlantıyı kopyalayın."],
+  de:["Öffentlichen Link für meine KI kopieren","Öffentlicher Link kopiert. Im KI-Chat einfügen.","Markierten öffentlichen Link kopieren."],
+  ar:["انسخ الرابط العام لمساعدك","تم نسخ الرابط العام. ألصقه في محادثة مساعدك.","انسخ الرابط العام المحدد."],
+  ku:["Girêdana giştî ji bo AI kopî bike","Girêdana giştî hat kopîkirin. Di axaftina AI de bizeliqîne.","Girêdana giştî ya hilbijartî kopî bike."],
+  es:["Copiar el enlace público para mi IA","Enlace público copiado. Péguelo en el chat de su IA.","Copie el enlace público seleccionado."],
+  "zh-CN":["复制公开链接给我的 AI","已复制公开链接。请粘贴到 AI 聊天中。","请复制选中的公开链接。"],
+  ja:["AI に渡す公開リンクをコピー","公開リンクをコピーしました。AI チャットに貼り付けてください。","選択された公開リンクをコピーしてください。"]
+};
+let aiCopyState=0;
+el("setup-ai-copy").onclick=async()=>{
+  const href=el("setup-ai-link").href;
+  try{
+    await navigator.clipboard.writeText(href);
+    aiCopyState=1;
+    el("setup-ai-url").hidden=true;
+  } catch {
+    aiCopyState=2;
+    const field=el("setup-ai-url");
+    field.value=href; field.hidden=false; field.focus(); field.select();
+  }
+  translate();
+};
+const institutionNextHelp={
+  en:{NEXTCONFIG_UNAVAILABLE:"Sign in to GitHub CLI on this computer using an account that can read NextConfig, then return to profiles and select Harran again. Do not paste access tokens here.", PACKAGE_MISSING:"No local change is needed. Wait until the reviewed Harran package is published; retrying or editing DNS will not fix this.",PACKAGE_INVALID:"No services started. Ask the release maintainer to correct the package before retrying.",PACKAGE_INCOMPLETE:"No services started. Missing images must be published in GitHub first.",RUNTIME_NOT_VERIFIED:"Wait for the verified installation release. Keep the existing Docker services and network settings unchanged."},
+  tr:{NEXTCONFIG_UNAVAILABLE:"Bu bilgisayarda NextConfig okuma yetkisi olan hesabınızla GitHub CLI’da oturum açın. Ardından profil seçimine dönüp Harran’ı yeniden seçin. Erişim anahtarını buraya yapıştırmayın.",PACKAGE_MISSING:"Bilgisayarınızda değişiklik gerekmiyor. Doğrulanmış Harran paketi yayımlanana kadar bekleyin; DNS değiştirmek veya tekrar denemek bu eksiği gidermez.",PACKAGE_INVALID:"Hiçbir servis başlamadı. Yeniden denemeden önce paket sorumlusunun paketi düzeltmesi gerekiyor.",PACKAGE_INCOMPLETE:"Hiçbir servis başlamadı. Eksik imajlar önce GitHub’da yayımlanmalı.",RUNTIME_NOT_VERIFIED:"Doğrulanmış kurulumu bekleyin. Mevcut Docker servislerini veya ağ ayarlarını değiştirmeyin."}
+};
+let lastReadiness=null;
+function renderInstitutionReadiness(){
+  if(!lastReadiness)return;
+  const lang=language(), messages=readinessMessages[lang] || readinessMessages.en;
+  el("institution-readiness").textContent=messages[lastReadiness] || messages.PACKAGE_INVALID;
+  el("institution-next-help").textContent=(institutionNextHelp[lang]||institutionNextHelp.en)[lastReadiness] || "";
+}
 const readinessMessages = {
   en: {
     CHECKING: "Checking the private NextConfig release…",
@@ -82,8 +127,8 @@ async function checkInstitution(profile){
   const request=++readinessRequest;
   const show = key => {
     if(request===readinessRequest && profile===reviewedDomain) {
-      const messages=readinessMessages[language()] || readinessMessages.en;
-      el("institution-readiness").textContent=messages[key] || messages.PACKAGE_INVALID;
+      lastReadiness=key;
+      renderInstitutionReadiness();
     }
   };
   show("CHECKING");
@@ -123,6 +168,11 @@ let currentStep=0, currentNotice=null;
 function notice(index){currentNotice=index;translate();}
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
+  const help=setupGuidance[lang]||setupGuidance.en;
+  ["setup-path-title","setup-self-title","setup-self-help","setup-ai-link","setup-ai-help"].forEach((id,index)=>{el(id).textContent=help[index];});
+  el("setup-ai-copy").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
+  el("setup-ai-status").textContent=aiCopyState?(aiCopyLabels[lang]||aiCopyLabels.en)[aiCopyState]:"";
+  renderInstitutionReadiness();
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   labelIds.forEach((id,i)=>{el(id).textContent=words[i]});

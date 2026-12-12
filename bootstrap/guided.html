@@ -4,6 +4,15 @@
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
 <p id="steps-left"></p><h1 id="heading">Installation profile</h1>
 <section id="profile">
+<section aria-labelledby="setup-path-title">
+<h2 id="setup-path-title">How would you like to continue?</h2>
+<p><strong id="setup-self-title">Continue on my own</strong></p>
+<p id="setup-self-help">Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.</p>
+<p><a id="setup-ai-link" href="https://github.com/human-centered-computing/nexthumanai/tree/main/Modules/NextSetup" target="_blank" rel="noopener noreferrer">Continue with NextHumanAI ↗</a></p>
+<p id="setup-ai-help">Give the public module link to your AI. It asks only for missing setup choices. Do not share the private setup link or your password.</p>
+<p><button id="setup-ai-copy" type="button">Copy the public link for my AI</button> <span id="setup-ai-status" role="status"></span></p>
+<input id="setup-ai-url" aria-label="Public NextHumanAI link" readonly hidden>
+</section>
 <fieldset id="profile-options">
 <legend id="profile-legend">Choose a profile</legend>
 <label class="profile-option"><input type="radio" name="install-profile" value="default" checked><span>NextLife Default<small>muratdelen.com</small></span></label>
@@ -24,6 +33,7 @@
 <p><strong id="institution-name"></strong></p>
 <p id="institution-note"></p>
 <p id="institution-readiness" role="status"></p>
+<p id="institution-next-help"></p>
 <button id="institution-back" type="button">Back to profiles</button>
 </section>
 <section id="credentials" hidden>
