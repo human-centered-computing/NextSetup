@@ -192,6 +192,9 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
         "theme": {"provider": "nextdesign", "manifestUrl": "/api/nextdesign/theme",
                   "fallbackManifestUrl": "/assets/nextdesign/theme-manifest.json"},
     }
+    if guided_local:
+        # NextDesign already ships the shared landing and shell; do not select the minimal pilot UI.
+        runtime.pop("deploymentMode", None)
     catalog = {
         "institution": None,
         "identity": "NextID",

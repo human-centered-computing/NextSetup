@@ -25,6 +25,10 @@ class GuidedDomainTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "loopback"):
                 prepare(state, domain, cert, key, ipaddress.IPv4Address("192.0.2.1"), subnet, project, True, guided_local=True)
             prepare(state, domain, cert, key, loopback, subnet, project, True, guided_local=True)
+            runtime = json.loads((state / "runtime-config.json").read_text())
+            self.assertNotIn("deploymentMode", runtime)
+            self.assertEqual(runtime["auth"]["url"], f"https://nextid.{domain}")
+            self.assertFalse(runtime["features"]["localUser"])
             realm = json.loads((state / "realm.json").read_text())
             self.assertIn(f"https://nextlife.{domain}/auth/callback", realm["clients"][0]["redirectUris"])
             self.assertIn(f"nextid.{domain}", (state / "gateway.conf").read_text())
