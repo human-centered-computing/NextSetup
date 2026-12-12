@@ -33,7 +33,7 @@ class GuidedHandler(Handler):
             self.respond(200, (ROOT / "bootstrap" / name).read_bytes(), mime)
         elif self.path == "/api/profiles" and self._paired():
             try:
-                profiles = load_profiles(command, self.server.catalog_env)
+                profiles = load_profiles(command, self.server.catalog_env, self.server.catalog_test_commit)
             except (ValueError, OSError, subprocess.SubprocessError):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
@@ -102,6 +102,7 @@ def main():
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
         server.catalog_env = {**env, "GH_PROMPT_DISABLED": "1"}
+        server.catalog_test_commit = os.environ.get("NEXTSETUP_CATALOG_TEST_COMMIT")
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)
         print(f"Private local wizard: http://127.0.0.1:{server.server_port}/#{server.secret}", flush=True)

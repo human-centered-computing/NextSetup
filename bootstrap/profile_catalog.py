@@ -15,6 +15,11 @@ def profiles_from_entries(entries):
         and entry["name"] != DEFAULT_DOMAIN
     })]
 
-def load_profiles(run, env):
-    result = run(["gh", "api", REPOSITORY], env, capture_output=True, text=True, timeout=12)
+def load_profiles(run, env, test_commit=None):
+    ref = "main"
+    if test_commit is not None:
+        if not re.fullmatch(r"[a-f0-9]{40}", test_commit):
+            raise ValueError("CATALOG_UNAVAILABLE")
+        ref = test_commit
+    result = run(["gh", "api", f"{REPOSITORY}?ref={ref}"], env, capture_output=True, text=True, timeout=12)
     return profiles_from_entries(json.loads(result.stdout))
