@@ -6,13 +6,13 @@ import os
 from pathlib import Path
 import secrets
 import sys
-import subprocess
+import argparse
 import tempfile
 from http.server import HTTPServer
 
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
-from profile_catalog import load_profiles
+from profile_catalog import DEFAULT_DOMAIN, DOMAIN, load_profiles
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
 from prepare import prepare, private_network, read_operator
@@ -33,8 +33,8 @@ class GuidedHandler(Handler):
             self.respond(200, (ROOT / "bootstrap" / name).read_bytes(), mime)
         elif self.path == "/api/profiles" and self._paired():
             try:
-                profiles = load_profiles(command, self.server.catalog_env, self.server.catalog_test_commit)
-            except (ValueError, OSError, subprocess.SubprocessError):
+                profiles = load_profiles(self.server.catalog_file)
+            except (ValueError, OSError):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
                 self.respond(200, {"profiles": profiles})
@@ -65,7 +65,16 @@ class GuidedHandler(Handler):
                 if self.server.gate.state() != "waiting":
                     self.respond(409, {})
                     return
-                status = self.server.gate.start(read_operator(io.StringIO(raw)))
+                data = json.loads(raw)
+                if not isinstance(data, dict) or set(data) != {"domain", "username", "password"}:
+                    raise ValueError
+                domain = data.pop("domain")
+                if not isinstance(domain, str):
+                    raise ValueError
+                domain = domain.strip().lower() or DEFAULT_DOMAIN
+                if not DOMAIN.fullmatch(domain) or len(domain) > 244:
+                    raise ValueError
+                status = self.server.gate.start((domain, read_operator(io.StringIO(json.dumps(data)))))
             else:
                 data = json.loads(raw)
                 if not isinstance(data, dict) or set(data) != {"opened"}:
@@ -78,17 +87,22 @@ class GuidedHandler(Handler):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test-catalog", type=Path, help="Private catalog fixture for an isolated local test")
+    args = parser.parse_args()
     env = environment()
     require_local_docker(env)
     os.umask(0o077)
     directory = Path(tempfile.mkdtemp(prefix="nextsetup-guided-"))
     project = "test-nextlife-session-" + secrets.token_hex(6)
     cert, key, state = (directory / name for name in ("cert.pem", "key.pem", "state"))
-    def landing():
+    def landing(prepared):
+        domain, _ = prepared
         with (directory / "landing.log").open("w") as log:
-            command(["bash", "bootstrap/check-public-landing.sh", "muratdelen.com"], env,
+            command(["bash", "bootstrap/check-public-landing.sh", domain], env,
                     stdout=log, stderr=log, timeout=180)
-    def core(operator):
+    def core(prepared):
+        _, operator = prepared
         with (directory / "core.log").open("w") as log:
             command(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                      "-keyout", str(key), "-out", str(cert), "-subj", "/CN=nextlife.example.test",
@@ -101,8 +115,7 @@ def main():
                      "--ca-file", str(cert)], env, stdout=log, stderr=log, timeout=600)
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
-        server.catalog_env = {**env, "GH_PROMPT_DISABLED": "1"}
-        server.catalog_test_commit = os.environ.get("NEXTSETUP_CATALOG_TEST_COMMIT")
+        server.catalog_file = args.test_catalog or ROOT / "bootstrap" / "catalog.json"
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)
         print(f"Private local wizard: http://127.0.0.1:{server.server_port}/#{server.secret}", flush=True)

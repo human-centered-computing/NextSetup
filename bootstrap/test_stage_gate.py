@@ -9,7 +9,7 @@ class ApprovalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             called = []
-            gate = StageGate(lambda: None, called.append, folder)
+            gate = StageGate(lambda _: None, called.append, folder)
             self.assertEqual(gate.confirm(True), 409)
             gate._step_landing("synthetic-private-input")
             self.assertEqual(gate.confirm(False), 202)
@@ -25,7 +25,7 @@ class ApprovalTests(unittest.TestCase):
             def start(operator):
                 called.append(operator)
                 ready.set()
-            gate = StageGate(lambda: None, start, Path(folder))
+            gate = StageGate(lambda _: None, start, Path(folder))
             gate._step_landing("synthetic-operator")
             self.assertEqual(gate.confirm("true"), 422)
             self.assertEqual(gate.confirm(True), 202)

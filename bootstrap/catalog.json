@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {"domain": "harran.edu.tr"},
+    {"domain": "sanliurfa.bel.tr"}
+  ]
+}

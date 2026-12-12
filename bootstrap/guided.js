@@ -19,6 +19,7 @@ const nameOf = domain => domain.split(".")[0].replace(/-/g," ");
 function syncProfile(){
   const other=pick()==="organizations";
   el("organizations").hidden=!other;
+  el("default-domain").hidden=other;
   el("next").disabled=!paired || (other ? !org() : pick()!=="default");
   el("next").textContent=other ? orgWords()[5] : guidedLocales[language()][1];
 }
@@ -68,6 +69,7 @@ function translate(){
     el(id).textContent=orgWords()[[0,1,6,7,8][i]];
   });
   showCatalogStatus();syncProfile();
+  el("domain-label").textContent=domainNames[lang] || domainNames.en;
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
@@ -75,7 +77,6 @@ function translate(){
 }
 el("language").onchange=translate;
 function step(number){currentStep=number;translate();}
-translate();
 async function json(path, body) {
   const response=await fetch(path, body === undefined ? {headers} : {
     method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)
@@ -83,12 +84,19 @@ async function json(path, body) {
   if (!response.ok) throw new Error();
   return response.json();
 }
+const domainNames={en:"Domain name",tr:"Alan adı",de:"Domainname",ar:"\u0627\u0644\u0646\u0637\u0627\u0642",ku:"Navê domainê",es:"Dominio","zh-CN":"\u57df\u540d",ja:"\u30c9\u30e1\u30a4\u30f3"};
+const domainInput=el("domain");
+const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com";
 el("next").onclick=()=>{
   if(!paired) return;
   if(pick()==="organizations" && org()) {
     el("institution-name").textContent=org();el("profile").hidden=true;el("institution-review").hidden=false;return;
   }
   if(pick()!=="default") return;
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
+    domainInput.setCustomValidity("Invalid domain");domainInput.reportValidity();domainInput.setCustomValidity("");return;
+  }
+  el("chosen-domain").textContent="nextlife."+chosenDomain();
   el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
 };
 el("institution-back").onclick=()=>{el("institution-review").hidden=true;el("profile").hidden=false;};
@@ -110,7 +118,7 @@ el("account").onsubmit=async(event)=>{
   if (password!==el("repeat").value) {notice(0);return;}
   progressing=true;el("start").disabled=true;
   try {
-    await json("/api/start",{username,password});
+    await json("/api/start",{domain:chosenDomain(),username,password});
     if (el("backup").checked) download(username,password);
     el("password").value=el("repeat").value="";
     el("credentials").hidden=true;step(2);
@@ -148,3 +156,5 @@ async function confirm(opened){
 }
 el("yes").onclick=()=>confirm(true);
 el("no").onclick=()=>confirm(false);
+
+translate();

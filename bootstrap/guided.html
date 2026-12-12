@@ -8,6 +8,7 @@
 <legend id="profile-legend">Choose a profile</legend>
 <label class="profile-option"><input type="radio" name="install-profile" value="default" checked><span>NextLife Default<small>muratdelen.com</small></span></label>
 <label class="profile-option"><input type="radio" name="install-profile" value="organizations"><span id="organizations-label">Other institutions</span></label>
+<div id="default-domain"><label><span id="domain-label">Domain name</span><input id="domain" type="text" inputmode="url" placeholder="muratdelen.com" maxlength="244" autocomplete="off"></label></div>
 <div id="organizations" hidden>
 <label><span id="search-label">Search by institution or domain</span><input type="search" id="organization-search" autocomplete="off" maxlength="100"></label>
 <p id="catalog-status" role="status"></p>
@@ -24,6 +25,7 @@
 <button id="institution-back" type="button">Back to profiles</button>
 </section>
 <section id="credentials" hidden>
+<p id="chosen-domain"></p>
 <form id="account">
 <label><span id="username-label">Kullanıcı adı</span> <input id="username" required pattern="[a-z][a-z0-9._\-]{2,63}" autocomplete="username"></label><br>
 <label><span id="password-label">Parola</span> <input id="password" required type="password" minlength="16" maxlength="128" autocomplete="new-password"></label><br>

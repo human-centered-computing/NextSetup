@@ -1,4 +1,4 @@
-"""Read institution directory metadata only, using the local authorized GitHub CLI."""
+"""Validate the public-safe catalog bundled at NextSetup release time."""
 import json
 import re
 
@@ -15,11 +15,17 @@ def profiles_from_entries(entries):
         and entry["name"] != DEFAULT_DOMAIN
     })]
 
-def load_profiles(run, env, test_commit=None):
-    ref = "main"
-    if test_commit is not None:
-        if not re.fullmatch(r"[a-f0-9]{40}", test_commit):
-            raise ValueError("CATALOG_UNAVAILABLE")
-        ref = test_commit
-    result = run(["gh", "api", f"{REPOSITORY}?ref={ref}"], env, capture_output=True, text=True, timeout=12)
-    return profiles_from_entries(json.loads(result.stdout))
+def load_profiles(path):
+    with path.open("rb") as source:
+        raw = source.read(65_537)
+    if len(raw) > 65_536:
+        raise ValueError("CATALOG_UNAVAILABLE")
+    value = json.loads(raw)
+    if not isinstance(value, dict) or set(value) != {"schemaVersion", "profiles"} or value["schemaVersion"] != 1:
+        raise ValueError("CATALOG_UNAVAILABLE")
+    profiles = value["profiles"]
+    if not isinstance(profiles, list) or not all(isinstance(item, dict) and set(item) == {"domain"} and
+           isinstance(item["domain"], str) and DOMAIN.fullmatch(item["domain"]) and
+           item["domain"] != DEFAULT_DOMAIN for item in profiles):
+        raise ValueError("CATALOG_UNAVAILABLE")
+    return [{"domain": domain} for domain in sorted({i["domain"] for i in profiles})]

@@ -26,7 +26,7 @@ class StageGate:
 
     def _step_landing(self, prepared):
         try:
-            self._landing()
+            self._landing(prepared)
         except Exception:
             self._fail("LANDING_START_FAILED", "public_landing")
             return
