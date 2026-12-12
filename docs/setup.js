@@ -1,9 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const repo="https://github.com/human-centered-computing/NextSetup";
-const tag="hc-nextsetup-v0.2.3";
-const archive="hc-nextsetup-0.2.3-guided.tar.gz";
-const sha="4dac8cfe082d398d477bdbd413650940183a4102bbb6b502b2179ad5eae63fcc";
+const tag="hc-nextsetup-v0.2.4";
+const archive="hc-nextsetup-0.2.4-guided.tar.gz";
+const sha="c7f6cbbba2434104b82f4da3844149b2bc9ecd201e2715b361e460ec6c4e8563";
 function update(){
   $("help").hidden=!$("docker-not-ready").checked;
   $("bootstrap").hidden=!$("docker-ready").checked;
