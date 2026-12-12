@@ -7,8 +7,8 @@ const profile=()=>document.querySelector('input[name="profile"]:checked').value;
 const valid=d=>d.length<=253 && d.split(".").length>=2 && d.split(".").every(s=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(s)) && !/^\d+$/.test(d.split(".").pop());
 const domain=()=>profile()==="default"?$("domain").value.trim().toLowerCase()||names.default:names[profile()];
 function update(){
-  $("help").hidden=$("docker").checked;
-  $("profiles").hidden=!$("docker").checked;
+  $("help").hidden=!$("docker-not-ready").checked;
+  $("profiles").hidden=!$("docker-ready").checked;
   $("domainbox").hidden=profile()!=="default";
   $("result").hidden=true; $("copied").textContent="";
   const d=domain();
@@ -16,8 +16,13 @@ function update(){
   $("addresses").textContent=valid(d)?`Planlanan adresler: nextlife.${d} ve nextid.${d}`:"Geçerli bir alan adı girin.";
 }
 document.addEventListener("input",event=>{if(event.target.matches('input'))update();});
+$("docker-continue").addEventListener("click",()=>{
+  $("docker-ready").checked=true;
+  update();
+  $("profile-title").focus();
+});
 $("verify").addEventListener("click",()=>{
-  if(!$("docker").checked || !valid(domain())) return;
+  if(!$("docker-ready").checked || !valid(domain())) return;
   const p=profile();
   $("result").hidden=false;
   $("pilot").hidden=p!=="default";
