@@ -31,7 +31,12 @@
 <label><span id="username-label">Kullanıcı adı</span> <input id="username" required pattern="[a-z][a-z0-9._\-]{2,63}" autocomplete="username"></label><br>
 <label><span id="password-label">Parola</span> <input id="password" required type="password" minlength="16" maxlength="128" autocomplete="new-password"></label><br>
 <label><span id="repeat-label">Parola teyidi</span> <input id="repeat" required type="password" minlength="16" maxlength="128" autocomplete="new-password"></label><br>
-<button id="suggest" type="button">Güçlü parola öner</button>
+<div class="password-actions">
+<button id="suggest" type="button">Suggest a strong password</button>
+<button id="toggle-password" type="button" aria-controls="password">Show password</button>
+<button id="copy-password" type="button" disabled>Copy password</button>
+</div>
+<p id="password-feedback" role="status"></p>
 <p id="local-warning">Bu yalnızca yerel pilot hesabıdır. Ürettiğiniz veya seçtiğiniz parolayı başka hesaplarda kullanmayın.</p>
 <label><input type="checkbox" id="backup"> <span id="backup-label">Kullanıcı adı ve parolayı şifrelenmemiş metin dosyası olarak indir</span></label><br>
 <button id="start">Kurulumu başlat</button>

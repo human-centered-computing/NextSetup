@@ -101,6 +101,7 @@ function translate(){
   el("country-label").textContent=countryLabels[lang]||countryLabels.en;
   if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
+  showPasswordTools();
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
@@ -131,10 +132,48 @@ el("next").onclick=()=>{
   el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
 };
 el("institution-back").onclick=()=>{el("institution-review").hidden=true;el("profile").hidden=false;};
+const passwordTools = {
+  en:["Show password","Hide password","Copy password","Password copied to the clipboard.","Could not copy. Show the password and copy it manually."],
+  tr:["Parolayı göster","Parolayı gizle","Parolayı kopyala","Parola panoya kopyalandı.","Kopyalanamadı. Parolayı gösterip elle kopyalayabilirsiniz."],
+  de:["Passwort anzeigen","Passwort verbergen","Passwort kopieren","Passwort in die Zwischenablage kopiert.","Kopieren fehlgeschlagen. Zeigen Sie das Passwort an und kopieren Sie es manuell."],
+  ar:["إظهار كلمة المرور","إخفاء كلمة المرور","نسخ كلمة المرور","نُسخت كلمة المرور إلى الحافظة.","تعذر النسخ. أظهر كلمة المرور وانسخها يدويًا."],
+  ku:["Şîfreyê nîşan bide","Şîfreyê veşêre","Şîfreyê kopî bike","Şîfre li panoyê hat kopîkirin.","Kopî nebû. Şîfreyê nîşan bide û bi destan kopî bike."],
+  es:["Mostrar contraseña","Ocultar contraseña","Copiar contraseña","Contraseña copiada al portapapeles.","No se pudo copiar. Muestra la contraseña y cópiala manualmente."],
+  "zh-CN":["显示密码","隐藏密码","复制密码","密码已复制到剪贴板。","无法复制。请显示密码并手动复制。"],
+  ja:["パスワードを表示","パスワードを隠す","パスワードをコピー","パスワードをクリップボードにコピーしました。","コピーできませんでした。パスワードを表示して手動でコピーしてください。"]
+};
+let passwordFeedback=null, copyRequest=0;
+function showPasswordTools(){
+  const words=passwordTools[language()]||passwordTools.en;
+  el("toggle-password").textContent=words[el("password").type==="password"?0:1];
+  el("copy-password").textContent=words[2];
+  el("copy-password").disabled=!el("password").value;
+  el("password-feedback").textContent=passwordFeedback===null?"":words[passwordFeedback];
+}
+function setPasswordVisible(visible){
+  el("password").type=visible?"text":"password";
+  showPasswordTools();
+}
+async function copyPassword(){
+  const password=el("password").value, request=++copyRequest;
+  if(!password)return;
+  let result;
+  try {await navigator.clipboard.writeText(password);result=3;}
+  catch {result=4;}
+  if(request===copyRequest && el("password").value===password){
+    passwordFeedback=result;showPasswordTools();
+  }
+}
+el("toggle-password").onclick=()=>setPasswordVisible(el("password").type==="password");
+el("copy-password").onclick=copyPassword;
+el("password").addEventListener("input",()=>{copyRequest++;passwordFeedback=null;showPasswordTools();});
 el("suggest").onclick=()=>{
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   const value = "Aa9!" + Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
   el("password").value=el("repeat").value=value;
+  passwordFeedback=null;
+  setPasswordVisible(true);
+  copyPassword();
 };
 function download(username,password) {
   const url=URL.createObjectURL(new Blob(["Username: "+username+"\nPassword: "+password+"\n"],{type:"text/plain"}));
@@ -152,6 +191,7 @@ el("account").onsubmit=async(event)=>{
     await json("/api/start",{domain:chosenDomain(),username,password});
     if (el("backup").checked) download(username,password);
     el("password").value=el("repeat").value="";
+    copyRequest++;passwordFeedback=null;setPasswordVisible(false);
     el("credentials").hidden=true;step(2);
     await poll();
   }catch{
