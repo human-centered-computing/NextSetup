@@ -1,0 +1,9 @@
+services:
+  landing:
+    image: ghcr.io/human-centered-computing/nextdesign-frontend@sha256:df9c942bcee02a24c314f589da0413d03958449a6263bc8a819e7691fd1e8cc4
+    platform: linux/amd64
+    ports: ["127.0.0.1:18624:80"]
+    volumes:
+      - ./landing.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./landing-runtime.json:/usr/share/nginx/html/assets/runtime-config.json:ro
+      - ./landing-catalog.json:/usr/share/nginx/html/assets/module-catalog.json:ro
