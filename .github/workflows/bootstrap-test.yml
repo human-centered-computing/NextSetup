@@ -49,6 +49,7 @@ jobs:
               assert [m["id"] for m in p["stages"]["remainingDefaults"]] == (following if profile != "sanliurfa" else [])
               assert all(m["selected"] is True for m in p["stages"]["minimum"])
               assert all(m["selected"] is False for m in p["stages"]["remainingDefaults"])
+              assert [x["id"] for x in p["stages"]["requiredComponents"]] == (["nextdesign","gateway","postgresql"] if profile != "sanliurfa" else [])
           assert plan({"profile":"default","domain":"example.test"})["domain"]=="example.test"
           plan({"profile":"default","domain":"https://not-an-input.test"},expected=400)
           plan({"profile":"harran","domain":"override.test"},expected=400)
