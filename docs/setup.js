@@ -1,10 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const repo="https://github.com/human-centered-computing/NextSetup";
-const tag="hc-nextsetup-v0.1.0";
-const archive="hc-nextsetup-0.1.0-linux-amd64.tar.gz";
-const sha="9ff6761cfd20725a0546f7623533e75d5d37e87d43cd27068943d64ef54a2c17";
-const image="ghcr.io/human-centered-computing/hc-nextsetup:0.1.0";
+const tag="hc-nextsetup-v0.2.0";
+const archive="hc-nextsetup-0.2.0-guided.tar.gz";
+const sha="545227c50d7ebe04f8b52a35e0f4d2bed5cda0f7fe0d52e05fb4d157d3a72bd7";
 function update(){
   $("help").hidden=!$("docker-not-ready").checked;
   $("bootstrap").hidden=!$("docker-ready").checked;
@@ -19,14 +18,14 @@ $("docker-continue").addEventListener("click",()=>{
 $("command").textContent=[
   '(',
   'set -e',
-  'if [ "$(uname -m)" != x86_64 ]; then printf "%s\\n" "hc-nextsetup 0.1.0: x86_64 gerekli."; exit 1; fi',
+  'command -v python3 >/dev/null 2>&1 || { echo "Python 3 gerekli."; exit 1; }',
   'setup_dir="$(mktemp -d)"',
   'cd "$setup_dir"',
   'curl -fLSs --proto "=https" --proto-redir "=https" "'+repo+'/releases/download/'+tag+'/'+archive+'" -o "'+archive+'"',
   'printf "%s  %s\\n" "'+sha+'" "'+archive+'" > SHA256SUMS',
   'if command -v shasum >/dev/null 2>&1; then shasum -a 256 -c SHA256SUMS; else sha256sum -c SHA256SUMS; fi',
-  'docker load -i "'+archive+'"',
-  'docker run -d --pull=never --name hc-nextsetup --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1m,mode=1777 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:18620:18620 "'+image+'"',
+  'tar -xzf "'+archive+'"',
+  'cd NextSetup && exec python3 bootstrap/guided.py',
   ')',
 ].join("\n");
 $("compose").href=repo+"/releases/tag/"+tag;
