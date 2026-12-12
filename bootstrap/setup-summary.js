@@ -42,11 +42,28 @@ function buildSetupSummary(target, profile, state, readiness, review) {
   }
   return report;
 }
-function buildAISetupCommand() {
+function buildAISetupCommand(context = {}) {
+  const choices = [];
+  if (context.target === "local" || context.target === "remote") choices.push("Target: " + context.target);
+  if (["en","tr","de","ar","ku","es","zh-CN","ja"].includes(context.language))
+    choices.push("Use this language: " + context.language);
+  if (context.target === "local") {
+    if (context.profile === "default") {
+      choices.push("Profile: NextLife Default");
+      if (context.customDomainChosen === true)
+        choices.push("A custom domain was entered. Do not repeat the question if already confirmed locally; never read or disclose an unshared domain.");
+    } else if (context.profile === "institution") {
+      const country=typeof context.country==="string" && /^[a-z]{2}$/.test(context.country) ? context.country : "";
+      const domain=typeof context.publicInstitution==="string" && /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(context.publicInstitution) && context.publicInstitution.length<=253 ? context.publicInstitution : "";
+      if (country) choices.push("Catalog country: " + country);
+      if (domain) choices.push("Public catalog institution: " + domain);
+    }
+  }
   return [
     "Use the latest NextHumanAI NextSetup module:",
     "https://github.com/human-centered-computing/nexthumanai/blob/main/Modules/NextSetup/README.md",
-    "Read the module and current official NextSetup release. Ask whether to install on my computer or a remote server, then ask only for missing profile and supported configuration choices.",
+    ...(choices.length ? ["Already selected:", ...choices] : []),
+    "Read the module and current official NextSetup release. Ask only for missing target (this computer or a remote server), profile and supported configuration choices. Honor the selections above unless I change them.",
     "Show the exact proposed commands and effects before I approve them. Only proceed with a validated installation path after my approval. If you cannot access the machine, give me the supported commands and wait for the results.",
     "At the end, show verified work, the prioritized next actions, blockers and any approvals needed. Never ask me to paste passwords, tokens, private setup links or raw logs."
   ].join("\n");

@@ -24,3 +24,16 @@ test("AI command includes a public module and approval, never a private setup li
  assert.match(command,/remote server/);
  assert.doesNotMatch(command,/127\.0\.0\.1|#private/);
 });
+
+test("new selections produce a new command without sharing a private domain",()=>{
+ const local=build.buildAISetupCommand({target:"local",language:"tr",profile:"institution",country:"tr",publicInstitution:"harran.edu.tr"});
+ const remote=build.buildAISetupCommand({target:"remote",language:"tr",profile:"institution",country:"tr",publicInstitution:"harran.edu.tr"});
+ const custom=build.buildAISetupCommand({target:"local",language:"de",profile:"default",customDomainChosen:true,domain:"internal.example"});
+ assert.match(local,/Target: local/);
+ assert.match(local,/Public catalog institution: harran\.edu\.tr/);
+ assert.match(remote,/Target: remote/);
+ assert.doesNotMatch(remote,/harran\.edu\.tr/);
+ assert.match(custom,/Use this language: de/);
+ assert.match(custom,/custom domain was entered/);
+ assert.doesNotMatch(custom,/internal\.example/);
+});

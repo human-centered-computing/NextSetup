@@ -58,6 +58,7 @@ function syncProfile(){
   el("default-domain").hidden=other;
   el("next").disabled=remote || !paired || (other ? !org() : pick()!=="default");
   el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
+  refreshAICommand();
 }
 function renderCountries(defaultCountry){
   if(!countries.some(item=>item.id===selectedCountry))selectedCountry=defaultCountry;
@@ -111,17 +112,33 @@ const aiCopyLabels = {
   "zh-CN":["复制 NextHumanAI 命令","已复制命令。请粘贴到 AI 聊天中。","请复制选中的命令。"],
   ja:["NextHumanAI コマンドをコピー","コマンドをコピーしました。AI チャットに貼り付けてください。","選択されたコマンドをコピーしてください。"]
 };
-let aiCopyState=0;
+let aiCopyState=0, currentAICommand="";
+function refreshAICommand(){
+  const other=pick()==="organizations";
+  const publicInstitution=other && institutions.find(row=>row.domain===org())?.domain;
+  const updated=buildAISetupCommand({target:installTarget(),language:language(),profile:other?"institution":"default",
+    country:other && countries.some(row=>row.id===selectedCountry)?selectedCountry:null,
+    publicInstitution,customDomainChosen:el("domain").value.trim().length>0});
+  if(updated!==currentAICommand) {
+    currentAICommand=updated;
+    const field=el("setup-ai-url");
+    if(!field.hidden)field.value=updated;
+    aiCopyState=0;
+    el("setup-ai-status").textContent="";
+  }
+}
+el("domain").addEventListener("input",refreshAICommand);
 el("setup-ai-copy").onclick=async()=>{
-  const command=buildAISetupCommand();
+  refreshAICommand();
+  const command=currentAICommand;
+  const field=el("setup-ai-url");
+  field.value=command; field.hidden=false;
   try{
     await navigator.clipboard.writeText(command);
     aiCopyState=1;
-    el("setup-ai-url").hidden=true;
   } catch {
     aiCopyState=2;
-    const field=el("setup-ai-url");
-    field.value=command; field.hidden=false; field.focus(); field.select();
+    field.focus(); field.select();
   }
   translate();
 };
