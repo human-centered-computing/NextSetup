@@ -124,8 +124,8 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
         }],
     })
     if stage1:
-        realm["roles"]["realm"].extend({"name": name} for name in ("nextrole.view", "nextlog.view"))
-        realm["users"][0]["realmRoles"].extend(("nextrole.view", "nextlog.view"))
+        realm["roles"]["realm"].extend({"name": name} for name in ("nextrole.view", "nextlog.audit.view"))
+        realm["users"][0]["realmRoles"].extend(("nextrole.view", "nextlog.audit.view"))
         realm["clients"].append({
             "clientId": "nextrole-service", "publicClient": False, "enabled": True,
             "protocol": "openid-connect", "clientAuthenticatorType": "client-secret",

@@ -102,6 +102,32 @@ class BundleTests(unittest.TestCase):
             self.assertNotIn("hc-nextlife-domain", qa_commands)
             self.assertNotIn(" down ", qa_commands)
 
+    def test_stage_one_is_private_and_keeps_audit_read_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cert, key = root / "cert.pem", root / "key.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-days", "1", "-keyout", str(key), "-out", str(cert),
+                            "-subj", "/CN=nextlife.example.test", "-addext",
+                            "subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
+                           check=True, capture_output=True)
+            state = root / "state"
+            common = [sys.executable, str(SCRIPT), "--stage1", "--domain", "example.test",
+                      "--state", str(state), "--cert", str(cert), "--key", str(key),
+                      "--network-cidr", "10.204.240.0/24"]
+            self.assertNotEqual(subprocess.run(common, capture_output=True).returncode, 0)
+            self.assertFalse(state.exists())
+            cmd = common + ["--project", "test-nextlife-session-abcdeffedcba"]
+            subprocess.run(cmd, check=True, capture_output=True)
+            env = (state / "compose.env").read_text()
+            self.assertRegex(env, r"NEXTLIFE_ROLE_SERVICE_SECRET=[0-9a-f]{48}")
+            self.assertIn("nextlog.audit.view", json.loads((state / "realm.json").read_text())["users"][0]["realmRoles"])
+            overlay = (state / "compose.stage1.yaml").read_text()
+            self.assertNotIn("ports:", overlay)
+            self.assertIn("internal: true", overlay)
+            self.assertIn("10.204.240.192/26", (state / "network.override.yaml").read_text())
+            self.assertEqual(stat.S_IMODE((state / "compose.env").stat().st_mode), 0o600)
+
     def test_https_bundle_uses_one_domain_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
