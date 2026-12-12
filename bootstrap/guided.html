@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/guided.js" defer></script>
+<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/setup-summary.js" defer></script><script src="/guided.js" defer></script>
 <main>
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
 <p id="steps-left"></p><h1 id="heading">Installation profile</h1>
@@ -91,4 +91,11 @@
 </section>
 <section id="errors" hidden><h2>Error Reports</h2><pre id="report"></pre></section>
 <p id="status" aria-live="polite"></p>
+<section aria-labelledby="handoff-title">
+<h2 id="handoff-title">Next actions</h2>
+<p id="handoff-help">Build a summary you can share with your AI. It excludes passwords, private links and raw logs.</p>
+<button id="handoff-copy" type="button">Show and copy next actions</button>
+<p id="handoff-status" role="status"></p>
+<textarea id="handoff-output" aria-labelledby="handoff-title" readonly hidden></textarea>
+</section>
 </main></html>

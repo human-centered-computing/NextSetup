@@ -31,6 +31,7 @@ class GuidedHandler(Handler):
         assets = {
             "/": ("guided.html", "text/html; charset=utf-8"),
             "/guided.js": ("guided.js", "text/javascript; charset=utf-8"),
+            "/setup-summary.js": ("setup-summary.js", "text/javascript; charset=utf-8"),
             "/guided-locales.js": ("guided-locales.js", "text/javascript; charset=utf-8"),
             "/guided.css": ("guided.css", "text/css; charset=utf-8"),
         }

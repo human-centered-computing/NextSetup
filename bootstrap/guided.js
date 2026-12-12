@@ -23,6 +23,26 @@ es:["¿Dónde debe ejecutarse NextLife?","Instalar en mi equipo","Instalar en un
 ja:["NextLife をどこで実行しますか？","自分のコンピューターにインストール","リモートサーバーにインストール","リモートサーバーの準備","このバージョンはリモートインストールに対応していません。選択しても何も起動しません。","サーバーの利用権限と SSH アクセスを確認してください。","サーバーの OS と Docker Compose を確認してください。","公開する前に DNS、HTTPS、ファイアウォール、バックアップを計画してください。"]
 };
 const installTarget=()=>document.querySelector("input[name=setup-target]:checked")?.value;
+const handoffLabels={
+ en:["Next actions","Build a summary you can share with your AI. It excludes passwords, private links and raw logs.","Show and copy next actions","Summary copied.","Copy the selected summary."],
+ tr:["Sıradaki işler","Yapay zekânıza verebileceğiniz bir özet oluşturun. Parolalar, özel bağlantılar ve ham kayıtlar özete girmez.","Sıradaki işleri göster ve kopyala","Özet kopyalandı.","Seçili özeti kopyalayın."],
+ de:["Nächste Schritte","Zusammenfassung ohne Passwörter, private Links und Rohprotokolle.","Nächste Schritte anzeigen und kopieren","Zusammenfassung kopiert.","Markierte Zusammenfassung kopieren."],
+ ar:["الخطوات التالية","ملخص بلا كلمات مرور أو روابط خاصة أو سجلات خام.","اعرض الخطوات التالية وانسخها","تم نسخ الملخص.","انسخ الملخص المحدد."],
+ ku:["Gavên din","Kurteyek bê şîfre, girêdanên taybet û tomarên xav.","Gavên din nîşan bide û kopî bike","Kurte hat kopîkirin.","Kurteya hilbijartî kopî bike."],
+ es:["Próximos pasos","Un resumen sin contraseñas, enlaces privados ni registros sin procesar.","Mostrar y copiar próximos pasos","Resumen copiado.","Copie el resumen seleccionado."],
+ "zh-CN":["后续操作","生成不含密码、私有链接和原始日志的摘要。","显示并复制后续操作","已复制摘要。","请复制选中的摘要。"],
+ ja:["次の手順","パスワード、非公開リンク、生ログを含まない要約を作成します。","次の手順を表示してコピー","要約をコピーしました。","選択した要約をコピーしてください。"]
+};
+let lastInstallState="waiting", handoffCopyStatus=0;
+el("handoff-copy").onclick=async()=>{
+  const profile=pick()==="default"?"default":org()||reviewedDomain;
+  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview),null,2);
+  const output=el("handoff-output");
+  output.value=summary; output.hidden=false;
+  try{ await navigator.clipboard.writeText(summary); handoffCopyStatus=3; }
+  catch{ output.focus(); output.select(); handoffCopyStatus=4; }
+  translate();
+};
 const countryLabels={en:"Country",tr:"Ülke",de:"Land",ar:"البلد",ku:"Welat",es:"País","zh-CN":"国家",ja:"国"};
 const org = () => document.querySelector("input[name=institution]:checked")?.value;
 const language = () => el("language").value;
@@ -184,6 +204,9 @@ function notice(index){currentNotice=index;translate();}
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
   const help=setupGuidance[lang]||setupGuidance.en;
+  const handoff=handoffLabels[lang]||handoffLabels.en;
+  ["handoff-title","handoff-help","handoff-copy"].forEach((id,index)=>{el(id).textContent=handoff[index];});
+  el("handoff-status").textContent=handoffCopyStatus?handoff[handoffCopyStatus]:"";
   ["target-title","target-local-title","target-remote-title","target-remote-heading","target-remote-scope","target-remote-access","target-remote-docker","target-remote-network"].forEach((id,index)=>{el(id).textContent=(targetLabels[lang]||targetLabels.en)[index];});
   ["setup-path-title","setup-self-title","setup-self-help","setup-ai-link","setup-ai-help"].forEach((id,index)=>{el(id).textContent=help[index];});
   el("setup-ai-copy").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
@@ -381,6 +404,7 @@ function renderProgress(){
 async function poll() {
   try{
     const {state,progress,review,canOpenPilot,pilotHost}=await json("/api/status");
+    lastInstallState=state;
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
       if(state==="starting_core"){
