@@ -1,12 +1,12 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.5" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın ve hedef makinenizde yalnızca NextSetup’ı başlatın. Profil seçimi açılan yerel ekranda yapılır.</p>
-<h2>1. Kurulum hedefini seçin</h2>
+<div id="platform-picker" hidden><h2>1. Kurulum hedefini seçin</h2>
 <fieldset><legend>İşletim sistemi ve hedef</legend>
 <label class="choice"><input type="radio" name="platform" id="platform-mac" value="mac" checked> Mac</label>
 <label class="choice"><input type="radio" name="platform" id="platform-windows" value="windows"> Windows</label>
 <label class="choice"><input type="radio" name="platform" id="platform-linux" value="linux"> Uzak Linux sunucusu</label>
-</fieldset>
-<h2>2. Docker hazır mı?</h2>
+</fieldset></div>
+<h2 id="docker-title">1. Docker hazır mı?</h2>
 <fieldset><legend>Hedef makinenizin durumu</legend>
 <label class="choice"><input id="docker-ready" name="docker" type="radio" value="ready" aria-controls="bootstrap">Docker hazır</label>
 <label class="choice"><input id="docker-not-ready" name="docker" type="radio" value="not-ready" aria-controls="help">Docker hazır değil</label></fieldset>
