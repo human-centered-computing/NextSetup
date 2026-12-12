@@ -6,12 +6,22 @@
 <section id="profile">
 <fieldset id="profile-options">
 <legend id="profile-legend">Choose a profile</legend>
-<label class="profile-option"><input type="radio" name="install-profile" value="default"><span>NextLife Default<small id="default-state"></small></span></label>
-<label class="profile-option"><input type="radio" name="install-profile" value="harran" disabled><span>Harran<small id="harran-state"></small></span></label>
-<label class="profile-option"><input type="radio" name="install-profile" value="sanliurfa" disabled><span>Şanlıurfa Belediyesi<small id="sanliurfa-state"></small></span></label>
+<label class="profile-option"><input type="radio" name="install-profile" value="default" checked><span>NextLife Default<small>muratdelen.com</small></span></label>
+<label class="profile-option"><input type="radio" name="install-profile" value="organizations"><span id="organizations-label">Other institutions</span></label>
+<div id="organizations" hidden>
+<label><span id="search-label">Search by institution or domain</span><input type="search" id="organization-search" autocomplete="off" maxlength="100"></label>
+<p id="catalog-status" role="status"></p>
+<div id="organization-list"></div>
+</div>
 </fieldset>
 <p id="intro">Tanıtım sayfası ilk olarak yerelde çalışır. Daha sonra zorunlu modülleri ayrı onayla kurarsınız. Bu pilot sabit test adreslerini kullanır; DNS veya kurum ayarlarını değiştirmez.</p>
 <button id="next" disabled>Kullanıcı adı ve parola belirle</button>
+</section>
+<section id="institution-review" hidden>
+<h2 id="institution-title">Institution profile</h2>
+<p><strong id="institution-name"></strong></p>
+<p id="institution-note"></p>
+<button id="institution-back" type="button">Back to profiles</button>
 </section>
 <section id="credentials" hidden>
 <form id="account">

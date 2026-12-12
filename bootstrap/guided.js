@@ -10,10 +10,49 @@ try {
 const paired = pairingPattern.test(token);
 if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
-const profileOptions = el("profile-options");
-function syncProfile(){el("next").disabled=!paired || pick()!=="default";}
-profileOptions.addEventListener("change",syncProfile);
-syncProfile();
+let institutions = [], catalogState = "idle";
+const org = () => document.querySelector("input[name=institution]:checked")?.value;
+const language = () => el("language").value;
+const orgWords = () => organizationLabels[language()] || organizationLabels.en;
+const normalize = text => text.toLocaleLowerCase("tr").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
+const nameOf = domain => domain.split(".")[0].replace(/-/g," ");
+function syncProfile(){
+  const other=pick()==="organizations";
+  el("organizations").hidden=!other;
+  el("next").disabled=!paired || (other ? !org() : pick()!=="default");
+  el("next").textContent=other ? orgWords()[5] : guidedLocales[language()][1];
+}
+function renderList() {
+  const selected=org();
+  const q=normalize(el("organization-search").value.trim());
+  const list=el("organization-list");
+  list.replaceChildren();
+  const matched=institutions.filter(x=>normalize(x.domain+" "+nameOf(x.domain)).includes(q));
+  for(const item of matched) {
+    const label=document.createElement("label");label.className="profile-option";
+    const radio=document.createElement("input");radio.type="radio";radio.name="institution";radio.value=item.domain;radio.checked=item.domain===selected;
+    const domain=document.createElement("span");domain.textContent=item.domain;
+    label.append(radio,domain);list.append(label);
+  }
+  showCatalogStatus();syncProfile();
+}
+function showCatalogStatus(){
+  const i=catalogState==="loading"?2:catalogState==="failed"?4:
+    catalogState==="ready"&&!el("organization-list").children.length?3:null;
+  el("catalog-status").textContent=i===null?"":orgWords()[i];
+}
+async function loadCatalog(){
+  if (!paired || catalogState==="loading" || catalogState==="ready") return;
+  catalogState="loading";showCatalogStatus();
+  try {
+    const result=await json("/api/profiles");institutions=result.profiles;catalogState="ready";renderList();
+  } catch {catalogState="failed";showCatalogStatus();}
+}
+el("profile-options").addEventListener("change",event=>{
+  syncProfile();
+  if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
+});
+el("organization-search").addEventListener("input", renderList);
 const headers = {Authorization:"Bearer "+token};
 let progressing = false;
 const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
@@ -24,7 +63,11 @@ function translate(){
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   labelIds.forEach((id,i)=>{el(id).textContent=words[i]});
-  ["profile-legend","default-state","harran-state","sanliurfa-state"].forEach((id,i)=>{el(id).textContent=(guidedProfiles[lang]||guidedProfiles.en)[i]});
+  el("profile-legend").textContent=(guidedProfiles[lang]||guidedProfiles.en)[0];
+  ["organizations-label","search-label","institution-title","institution-note","institution-back"].forEach((id,i)=>{
+    el(id).textContent=orgWords()[[0,1,6,7,8][i]];
+  });
+  showCatalogStatus();syncProfile();
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
@@ -41,9 +84,14 @@ async function json(path, body) {
   return response.json();
 }
 el("next").onclick=()=>{
-  if(!paired || pick()!=="default") return;
+  if(!paired) return;
+  if(pick()==="organizations" && org()) {
+    el("institution-name").textContent=org();el("profile").hidden=true;el("institution-review").hidden=false;return;
+  }
+  if(pick()!=="default") return;
   el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
 };
+el("institution-back").onclick=()=>{el("institution-review").hidden=true;el("profile").hidden=false;};
 el("suggest").onclick=()=>{
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   const value = "Aa9!" + Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");

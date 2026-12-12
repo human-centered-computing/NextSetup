@@ -6,11 +6,13 @@ import os
 from pathlib import Path
 import secrets
 import sys
+import subprocess
 import tempfile
 from http.server import HTTPServer
 
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
+from profile_catalog import load_profiles
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
 from prepare import prepare, private_network, read_operator
@@ -29,6 +31,13 @@ class GuidedHandler(Handler):
         if self.path in assets:
             name, mime = assets[self.path]
             self.respond(200, (ROOT / "bootstrap" / name).read_bytes(), mime)
+        elif self.path == "/api/profiles" and self._paired():
+            try:
+                profiles = load_profiles(command, self.server.catalog_env)
+            except (ValueError, OSError, subprocess.SubprocessError):
+                self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
+            else:
+                self.respond(200, {"profiles": profiles})
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 self.respond(200, {"state": self.server.gate.state()})
@@ -92,6 +101,7 @@ def main():
                      "--ca-file", str(cert)], env, stdout=log, stderr=log, timeout=600)
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
+        server.catalog_env = {**env, "GH_PROMPT_DISABLED": "1"}
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)
         print(f"Private local wizard: http://127.0.0.1:{server.server_port}/#{server.secret}", flush=True)
