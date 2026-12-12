@@ -1,9 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const repo="https://github.com/human-centered-computing/NextSetup";
-const tag="hc-nextsetup-v0.2.1";
-const archive="hc-nextsetup-0.2.1-guided.tar.gz";
-const sha="48f01e0ab1447a29915054fbf476a1babb82190fd743f16c25d1e83463f81cd7";
+const tag="hc-nextsetup-v0.2.3";
+const archive="hc-nextsetup-0.2.3-guided.tar.gz";
+const sha="4dac8cfe082d398d477bdbd413650940183a4102bbb6b502b2179ad5eae63fcc";
 function update(){
   $("help").hidden=!$("docker-not-ready").checked;
   $("bootstrap").hidden=!$("docker-ready").checked;
@@ -34,17 +34,3 @@ $("copy").addEventListener("click",async()=>{
  catch{$("copied").textContent="Komutu seçip elle kopyalayın.";}
 });
 update();
-
-const harranTag="hc-nextsetup-v0.2.2";
-const harranArchive="hc-nextsetup-0.2.2-guided.tar.gz";
-const harranSha="027d6c7b4d5a9501efd0b414ae86706b83b33c0d5d29fcf4f297cca291290dc5";
-const defaultCommand=$("command").textContent;
-$("harran-command").textContent=defaultCommand
-  .replaceAll(archive,harranArchive)
-  .replace("/releases/download/"+tag+"/","/releases/download/"+harranTag+"/")
-  .replace(sha,harranSha)
-  .replace("exec python3 bootstrap/guided.py","exec bash scripts/start-harran-mac.sh");
-$("harran-copy").addEventListener("click",async()=>{
-  try{await navigator.clipboard.writeText($("harran-command").textContent);$("harran-copied").textContent="Harran komutu kopyalandı.";}
-  catch{$("harran-copied").textContent="Harran komutunu seçip elle kopyalayın.";}
-});
