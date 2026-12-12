@@ -8,4 +8,10 @@ Bu dal yalnızca **geçici kurulum ekranını** açar. GitHub Pages’daki mevcu
 
 Konteyner yönetici olmayan bir kullanıcıyla ve salt okunur dosya sistemiyle çalışır; Docker soketi, host çalışma klasörü, TLS anahtarı veya NextConfig bağlanmaz. Hiçbir profil verisi dışarı gönderilmez veya kalıcı dosyaya yazılmaz. Bootstrap yalnızca kabuğun Docker projesini başlatırken kullandığı taşıyıcı imajı çeker.
 
-**Sonraki aşama:** Ayrı, kullanıcı oturumunda çalışan NextDocker host aracı; sadece açık başlatma onayı sonrasında denetlenmiş profil ve sabit imaj listesini çalıştıracak. Browser seçimi gerçek kurulum yetkisi değildir. Kurum profilleri yayın kapıları kapalı kalır. Modüller ayrı proje olarak sağlıklı olduktan sonra sadece kurulum projesi kapanır; bu önizleme o yaşam döngüsünü uygulamaz.
+## NextDocker: yerel, açık onayla çekirdek pilot
+
+İncelediğiniz aynı GitHub sürümünün yerel kaynak klasöründe `bash bootstrap/nextdocker.sh default-core-test` çalıştırın. Ekranda planı okuyup doğrudan yerel Terminal’e `START DEFAULT CORE` yazarsanız önceden doğrulanmış çekirdek kurucuya geçer. Tarayıcı komut çalıştırmaz; internetten alınan alan adı veya profil bu komuta aktarılmaz. Borudan veya etkileşimsiz çalıştırma reddedilir.
+
+Pilot yalnız `example.test` ve `127.0.0.1:443` kullanır; Linux/amd64 Docker, yetkili GHCR oturumu, boş port ve kullanılabilir Docker ağı gerekir. Mevcut `test-nextlife-setup` kaynakları varsa başka kurulumun üzerine yazılmaz. Özel çalışma dizinindeki test sertifikası yalnız bu kurulum içindir; sistem güven deposuna eklenmez. Harran, Şanlıurfa ve tam Default açılmaz.
+
+Bu dilim kurulum konteynerini otomatik kapatmaz; ayrı Docker projesindeki modüller başlatıldıktan sonra ilk bölümdeki `docker compose stop setup` ile **yalnız** kurulum ekranını kapatabilirsiniz. Başarısız kurulumda kaynakları otomatik silmez.
