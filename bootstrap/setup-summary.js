@@ -21,7 +21,7 @@ function buildSetupSummary(target, profile, state, readiness, review) {
       RUNTIME_NOT_VERIFIED:"The installable runtime has not been verified."
     };
     report.done.push("Institution profile selected; no institution services started.");
-    report.blocked.push(reasons[readiness] || "The institution release has not been verified.");
+    report.blocked.push(Object.prototype.hasOwnProperty.call(reasons, readiness) ? reasons[readiness] : "The institution release has not been verified.");
     report.next.push(readiness==="NEXTCONFIG_UNAVAILABLE"?"Verify GitHub CLI read access to NextConfig on this computer.":"Check the authorized installation release before retrying.");
   } else if (state === "core_verified") {
     report.done.push("The Default core passed local service checks.");
@@ -42,4 +42,16 @@ function buildSetupSummary(target, profile, state, readiness, review) {
   }
   return report;
 }
-if (typeof module === "object" && module.exports) module.exports = buildSetupSummary;
+function buildAISetupCommand() {
+  return [
+    "Use the latest NextHumanAI NextSetup module:",
+    "https://github.com/human-centered-computing/nexthumanai/blob/main/Modules/NextSetup/README.md",
+    "Read the module and current official NextSetup release. Ask whether to install on my computer or a remote server, then ask only for missing profile and supported configuration choices.",
+    "Show the exact proposed commands and effects before I approve them. Only proceed with a validated installation path after my approval. If you cannot access the machine, give me the supported commands and wait for the results.",
+    "At the end, show verified work, the prioritized next actions, blockers and any approvals needed. Never ask me to paste passwords, tokens, private setup links or raw logs."
+  ].join("\n");
+}
+if (typeof module === "object" && module.exports) {
+  module.exports = buildSetupSummary;
+  module.exports.buildAISetupCommand = buildAISetupCommand;
+}

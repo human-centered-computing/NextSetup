@@ -92,8 +92,8 @@ function showReview(){
   el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
 }
 const setupGuidance = {
-  en:["How would you like to continue?","Continue on my own","Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.","Continue with NextHumanAI ↗","Give the public link to your AI. It asks for missing choices and requires your approval before making changes. Do not share the private setup link or your password."],
-  tr:["Nasıl devam etmek istersiniz?","Kendim devam et","Aşağıdan profilinizi seçin. NextSetup, bu bilgisayarda gereken değişiklikleri başlamadan önce açıklar. Siz onay vermeden modüller başlamaz.","NextHumanAI ile devam et ↗","Açık bağlantıyı kendi yapay zekânıza verin. Eksik tercihleri sorar ve değişiklik yapmadan önce onayınızı ister. Özel kurulum bağlantısını veya parolanızı paylaşmayın."],
+  en:["How would you like to continue?","Continue on my own","Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.","Continue with NextHumanAI ↗","Paste the public command into your AI. It asks for missing choices and requires your approval before making changes. Do not share the private setup link or your password."],
+  tr:["Nasıl devam etmek istersiniz?","Kendim devam et","Aşağıdan profilinizi seçin. NextSetup, bu bilgisayarda gereken değişiklikleri başlamadan önce açıklar. Siz onay vermeden modüller başlamaz.","NextHumanAI ile devam et ↗","Komutu kendi yapay zekânıza yapıştırın. Eksik tercihleri sorar ve değişiklik yapmadan önce onayınızı ister. Özel kurulum bağlantısını veya parolanızı paylaşmayın."],
   de:["Wie möchten Sie fortfahren?","Selbst fortfahren","Profil unten auswählen. NextSetup erklärt lokale Änderungen vorab. Module starten erst nach Ihrer Zustimmung.","Mit NextHumanAI fortfahren ↗","Die KI prüft dieselben Voraussetzungen und benötigt Ihre Zustimmung. Geben Sie weder den privaten Link noch Ihr Passwort weiter."],
   ar:["كيف تريد المتابعة؟","المتابعة بنفسي","اختر ملفًا أدناه. يشرح NextSetup التغييرات المحلية قبل البدء. لن تبدأ الوحدات دون موافقتك.","المتابعة باستخدام NextHumanAI ↗","يتحقق الذكاء الاصطناعي من المتطلبات نفسها ويطلب موافقتك. لا تشارك رابط الإعداد الخاص أو كلمة المرور."],
   ku:["Hûn dixwazin çawa bidomînin?","Ez bi xwe bidomînim","Li jêr profîlek hilbijêrin. NextSetup guherînên herêmî berî destpêkê rave dike. Modul bêyî pejirandina we dest pê nakin.","Bi NextHumanAI bidomînin ↗","AI heman şertan kontrol dike û pejirandina we dixwaze. Girêdana taybet an şîfreya xwe parve nekin."],
@@ -102,26 +102,26 @@ const setupGuidance = {
   ja:["どの方法で続行しますか？","自分で続ける","下からプロファイルを選んでください。NextSetup は開始前に本機で必要な変更を説明します。承認なしでモジュールは起動しません。","NextHumanAI で続行 ↗","AI は同じ要件を確認し、変更前に承認を求めます。非公開のセットアップリンクやパスワードを共有しないでください。"]
 };
 const aiCopyLabels = {
-  en:["Copy the public link for my AI","Public link copied. Paste it into your AI chat.","Copy the selected public link."],
-  tr:["Yapay zekâm için açık bağlantıyı kopyala","Açık bağlantı kopyalandı. Yapay zekâ sohbetinize yapıştırın.","Seçili açık bağlantıyı kopyalayın."],
-  de:["Öffentlichen Link für meine KI kopieren","Öffentlicher Link kopiert. Im KI-Chat einfügen.","Markierten öffentlichen Link kopieren."],
-  ar:["انسخ الرابط العام لمساعدك","تم نسخ الرابط العام. ألصقه في محادثة مساعدك.","انسخ الرابط العام المحدد."],
-  ku:["Girêdana giştî ji bo AI kopî bike","Girêdana giştî hat kopîkirin. Di axaftina AI de bizeliqîne.","Girêdana giştî ya hilbijartî kopî bike."],
-  es:["Copiar el enlace público para mi IA","Enlace público copiado. Péguelo en el chat de su IA.","Copie el enlace público seleccionado."],
-  "zh-CN":["复制公开链接给我的 AI","已复制公开链接。请粘贴到 AI 聊天中。","请复制选中的公开链接。"],
-  ja:["AI に渡す公開リンクをコピー","公開リンクをコピーしました。AI チャットに貼り付けてください。","選択された公開リンクをコピーしてください。"]
+  en:["Copy the NextHumanAI command","Command copied. Paste it into your AI chat.","Copy the selected command."],
+  tr:["NextHumanAI komutunu kopyala","Komut kopyalandı. Yapay zekâ sohbetinize yapıştırın.","Seçili komutu kopyalayın."],
+  de:["NextHumanAI-Befehl kopieren","Befehl kopiert. Im KI-Chat einfügen.","Markierten Befehl kopieren."],
+  ar:["انسخ أمر NextHumanAI","تم نسخ الأمر. ألصقه في محادثة مساعدك.","انسخ الأمر المحدد."],
+  ku:["Fermana NextHumanAI kopî bike","Ferman hat kopîkirin. Di axaftina AI de bizeliqîne.","Fermana hilbijartî kopî bike."],
+  es:["Copiar el comando de NextHumanAI","Comando copiado. Péguelo en el chat de su IA.","Copie el comando seleccionado."],
+  "zh-CN":["复制 NextHumanAI 命令","已复制命令。请粘贴到 AI 聊天中。","请复制选中的命令。"],
+  ja:["NextHumanAI コマンドをコピー","コマンドをコピーしました。AI チャットに貼り付けてください。","選択されたコマンドをコピーしてください。"]
 };
 let aiCopyState=0;
 el("setup-ai-copy").onclick=async()=>{
-  const href=el("setup-ai-link").href;
+  const command=buildAISetupCommand();
   try{
-    await navigator.clipboard.writeText(href);
+    await navigator.clipboard.writeText(command);
     aiCopyState=1;
     el("setup-ai-url").hidden=true;
   } catch {
     aiCopyState=2;
     const field=el("setup-ai-url");
-    field.value=href; field.hidden=false; field.focus(); field.select();
+    field.value=command; field.hidden=false; field.focus(); field.select();
   }
   translate();
 };
