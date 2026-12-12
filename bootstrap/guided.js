@@ -1,9 +1,19 @@
 "use strict";
 const el = id => document.getElementById(id);
-const token = location.hash.slice(1);
-const paired = /^[A-Za-z0-9_-]{43}$/.test(token);
-if (paired) history.replaceState(null,"","/");
-el("next").disabled = !paired;
+const candidate = location.hash.slice(1);
+const pairingPattern = /^[A-Za-z0-9_-]{43}$/;
+let token = pairingPattern.test(candidate) ? candidate : "";
+try {
+  if (token) sessionStorage.setItem("nextsetup-local-pairing",token);
+  else token = sessionStorage.getItem("nextsetup-local-pairing") || "";
+} catch {}
+const paired = pairingPattern.test(token);
+if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
+const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
+const profileOptions = el("profile-options");
+function syncProfile(){el("next").disabled=!paired || pick()!=="default";}
+profileOptions.addEventListener("change",syncProfile);
+syncProfile();
 const headers = {Authorization:"Bearer "+token};
 let progressing = false;
 const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
@@ -14,6 +24,7 @@ function translate(){
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   labelIds.forEach((id,i)=>{el(id).textContent=words[i]});
+  ["profile-legend","default-state","harran-state","sanliurfa-state"].forEach((id,i)=>{el(id).textContent=(guidedProfiles[lang]||guidedProfiles.en)[i]});
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
@@ -30,6 +41,7 @@ async function json(path, body) {
   return response.json();
 }
 el("next").onclick=()=>{
+  if(!paired || pick()!=="default") return;
   el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
 };
 el("suggest").onclick=()=>{

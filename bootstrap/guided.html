@@ -4,7 +4,12 @@
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
 <h1 id="heading">1. Kurulum profili</h1>
 <section id="profile">
-<h2>NextLife Default</h2>
+<fieldset id="profile-options">
+<legend id="profile-legend">Choose a profile</legend>
+<label class="profile-option"><input type="radio" name="install-profile" value="default"><span>NextLife Default<small id="default-state"></small></span></label>
+<label class="profile-option"><input type="radio" name="install-profile" value="harran" disabled><span>Harran<small id="harran-state"></small></span></label>
+<label class="profile-option"><input type="radio" name="install-profile" value="sanliurfa" disabled><span>Şanlıurfa Belediyesi<small id="sanliurfa-state"></small></span></label>
+</fieldset>
 <p id="intro">Tanıtım sayfası ilk olarak yerelde çalışır. Daha sonra zorunlu modülleri ayrı onayla kurarsınız. Bu pilot sabit test adreslerini kullanır; DNS veya kurum ayarlarını değiştirmez.</p>
 <button id="next" disabled>Kullanıcı adı ve parola belirle</button>
 </section>
