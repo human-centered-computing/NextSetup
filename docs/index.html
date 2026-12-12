@@ -1,9 +1,17 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css"><script src="./setup.js" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın, profilinizi seçin ve kurulumu hedef makineden başlatın.</p>
 <h2>1. Docker hazır mı?</h2>
-<label class="choice"><input id="docker" type="checkbox">Docker ve Docker Compose hedef makinede çalışıyor.</label>
-<p id="help">Hazır değilse <a href="https://docs.docker.com/get-started/get-docker/">işletim sisteminize uygun Docker kılavuzuna</a> gidin. Kurduktan sonra terminalde <code>docker version</code> ve <code>docker compose version</code> çalıştırın. Bu web sayfası makinenizi kendiliğinden denetlemez.</p>
-<div id="profiles" hidden><h2>2. Profilinizi seçin</h2>
+<fieldset><legend>Hedef makinenizin durumu</legend>
+<label class="choice"><input id="docker-ready" name="docker" type="radio" value="ready" aria-controls="profiles">Docker hazır</label>
+<label class="choice"><input id="docker-not-ready" name="docker" type="radio" value="not-ready" aria-controls="help">Docker hazır değil</label></fieldset>
+<p>Bu web sayfası Docker’ı otomatik olarak algılayamaz. Hedef makinenizdeki durumu siz seçin.</p>
+<section id="help" aria-labelledby="docker-guides" hidden><h2 id="docker-guides">Docker’ı kurun</h2>
+<ul><li><a href="https://docs.docker.com/desktop/setup/install/mac-install/">macOS · Docker Desktop</a></li>
+<li><a href="https://docs.docker.com/desktop/setup/install/windows-install/">Windows · Docker Desktop</a></li>
+<li><a href="https://docs.docker.com/engine/install/">Linux · Docker Engine</a> ve <a href="https://docs.docker.com/compose/install/linux/">Docker Compose eklentisi</a></li></ul>
+<p>Kurulumdan sonra Docker’ı başlatın ve hedef makinenin terminalinde <code>docker version</code> ve <code>docker compose version</code> komutlarını çalıştırın. İkisi de başarılıysa devam edin.</p>
+<button id="docker-continue" type="button">Docker’ı kurdum, devam et</button></section>
+<div id="profiles" hidden><h2 id="profile-title" tabindex="-1">2. Profilinizi seçin</h2>
 <fieldset><legend>Kurulum profili</legend>
 <label class="choice"><input type="radio" name="profile" value="default" checked>NextLife Default</label>
 <label class="choice"><input type="radio" name="profile" value="harran">Harran</label>
