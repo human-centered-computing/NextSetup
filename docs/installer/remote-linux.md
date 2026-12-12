@@ -8,7 +8,8 @@ profili yerine sessizce Default kurulmaz. Tarayıcı uzaktaki sunucuya kendi
 başına bağlanmaz, kurulum sizin yetkili SSH oturumunuzdan başlar.
 
 1. Yetkili bir SSH hesabıyla, yönettiğiniz **Linux amd64** sunucuya bağlanın.
-   Docker Engine, Compose v2, Git, Bash, Python 3, curl ve OpenSSL hazır olmalı.
+   Docker Engine, Compose v2, Git, Bash, Python 3, curl, OpenSSL ve iproute2
+   (`ip` / `ss`) hazır olmalı.
    `docker context show`, `docker version` ve `docker compose version` ile
    hedefin doğru olduğunu doğrulayın. Kullanacağınız ağ arayüzünde 443 portu
    boş olmalı. Aynı makinede mevcut bir `hc-nextlife` kurulumu varsa yeni
@@ -33,7 +34,7 @@ connect to the remote server; an authorized operator runs the command in an
 SSH session on the server they control.
 
 Prepare a Linux amd64 host with Docker Engine, Compose v2, Git, Bash, Python 3,
-curl and OpenSSL. Verify the Docker context targets that server, port 443 is
+curl, OpenSSL and iproute2 (`ip` / `ss`). Verify the Docker context targets that server, port 443 is
 free on the intended interface, and no unrelated `hc-nextlife` project is
 running. Point both `nextlife.<base-domain>` and `nextid.<base-domain>` at the
 intended host and prepare one trusted PEM full chain and its matching private
@@ -56,11 +57,25 @@ git clone https://github.com/human-centered-computing/NextSetup.git
 cd NextSetup
 git checkout --detach '<REVIEWED_NEXTSETUP_COMMIT>'
 
-bash scripts/setup.sh --profile default --non-interactive \
-  --domain '<BASE_DOMAIN_YOU_CONTROL>' \
-  --listen-ip '<SERVER_INTERFACE_IPV4>' \
+# Read-only check: no image pulls, service starts, or config writes.
+python3 scripts/setup-remote-linux.py --check \
+  --domain '<BASE_DOMAIN_YOU_CONTROL>' --listen-ip '<SERVER_INTERFACE_IPV4>' \
   --cert '/secure/path/fullchain.pem' --key '/secure/path/privkey.pem'
+
+# Only after reviewing the results: explicitly begin a fresh installation.
+# Use the same arguments, replacing --check above with --apply.
 ```
+
+NextSetup’ın **Uzak sunucuda kur** seçeneği bu iki komutu girdiğiniz alan adı
+ve IPv4 ile hazırlar. Yalnız alan adı ve IPv4 alınır. Komut varsayılan olarak
+`${XDG_CONFIG_HOME:-$HOME/.config}/nextlife/tls/` altındaki `fullchain.pem` ve
+`privkey.pem` dosyalarını kullanır; başka dizin için örnekteki seçenekleri
+kullanın.
+
+NextSetup’s **Install on a remote server** option generates both commands with
+your domain and interface address. It does not ask for credentials. Its
+generated commands use `fullchain.pem` and `privkey.pem` under
+`${XDG_CONFIG_HOME:-$HOME/.config}/nextlife/tls/` unless you add explicit paths.
 
 ## Doğrulama ve durdurma / Verify and stop
 
