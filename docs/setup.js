@@ -37,7 +37,7 @@ update();
 
 const harranTag="hc-nextsetup-v0.2.2";
 const harranArchive="hc-nextsetup-0.2.2-guided.tar.gz";
-const harranSha="7f075f3b215f026f0ee0dfa99e807551387ebad17c8b8cdfce183dddfd3eab";
+const harranSha="027d6c7b4d5a9501efd0b414ae86706b83b33c0d5d29fcf4f297cca291290dc5";
 const defaultCommand=$("command").textContent;
 $("harran-command").textContent=defaultCommand
   .replaceAll(archive,harranArchive)
