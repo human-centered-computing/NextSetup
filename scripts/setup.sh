@@ -16,6 +16,7 @@ ca=${NEXTLIFE_TEST_CA:-}
 network_cidr=
 non_interactive=false
 test_mode=false
+with_stage1=false
 test_project=
 explicit_state=
 explicit_cert=
@@ -40,6 +41,7 @@ while (( $# )); do
   case "$option" in
     -h|--help) usage; exit 0;;
     --test) test_mode=true; shift; continue;;
+    --with-stage1) with_stage1=true; shift; continue;;
     --non-interactive) non_interactive=true; shift; continue;;
     --profile|--domain|--state|--cert|--key|--listen-ip|--nextconfig|--ca-file|--network-cidr|--test-project)
       [[ $# -ge 2 && -n "$2" ]] || { echo "Missing value for $option" >&2; exit 2; }
@@ -78,6 +80,11 @@ if [[ "$test_mode" == true && "$profile" != default ]]; then
   exit 2
 fi
 
+if [[ "$with_stage1" == true && ( "$test_mode" != true || -z "$test_project" || -z "$network_cidr" ) ]]; then
+  echo "Stage 1 requires a fresh named test project and explicit private network CIDR." >&2
+  exit 2
+fi
+
 if [[ -n "$test_project" ]] && { [[ "$test_mode" != true ]] || [[ ! "$test_project" =~ ^test-nextlife-session-[0-9a-f]{12}$ ]]; }; then
   echo "Invalid isolated test project name." >&2
   exit 2
@@ -113,6 +120,10 @@ if [[ "$profile" == default ]]; then
   state=${state:-"$state_base/default"}
   entry="$root/examples/default/domain/install.sh"
   options=("$state")
+  if [[ "$with_stage1" == true && -f "$state/compose.env" ]]; then
+    echo "Stage 1 requires a new state directory; existing data is not changed." >&2
+    exit 2
+  fi
   if [[ -n "$ca" ]]; then options+=(--ca-file "$ca"); fi
   if [[ -f "$state/compose.env" ]]; then
     # Do not silently ignore a request to switch a persisted installation's domain.
@@ -142,6 +153,7 @@ if [[ "$profile" == default ]]; then
   options+=(--domain "$domain" --cert "$cert" --key "$key")
   if [[ -n "$network_cidr" ]]; then options+=(--network-cidr "$network_cidr"); fi
   if [[ -n "$listen_ip" ]]; then options+=(--listen-ip "$listen_ip"); fi
+  if [[ "$with_stage1" == true ]]; then options+=(--stage1); fi
   NEXTLIFE_SETUP_PROJECT="$project" exec bash "$entry" "${options[@]}"
 fi
 

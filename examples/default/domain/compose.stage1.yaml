@@ -1,0 +1,56 @@
+services:
+  nextrole:
+    image: ghcr.io/human-centered-computing/nextrole@sha256:0345f5f341d4641551254d85d772d7fe8f044ef63b8dc23569f4de20a3ad7ac3
+    platform: linux/amd64
+    depends_on: [nextid, nextlog]
+    networks: [identity]
+    environment:
+      NEXTROLE_NEXTID_URL: http://nextid:8080
+      NEXTROLE_NEXTID_REALM: nextlife-local
+      NEXTROLE_ISSUER_URI: https://nextid.${NEXTLIFE_DOMAIN:?Prepare the test bundle}/realms/nextlife-local
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://nextid:8080/realms/nextlife-local/protocol/openid-connect/certs
+      NEXTROLE_NEXTID_CLIENT_ID: nextrole-service
+      NEXTROLE_NEXTID_CLIENT_SECRET: ${NEXTLIFE_ROLE_SERVICE_SECRET:?Prepare the test bundle}
+      NEXTROLE_NEXTLOG_AUDIT_URL: http://nextlog:8095/api/audit-events
+      NEXTLOG_INGEST_API_KEY: ${NEXTLIFE_LOG_INGEST_KEY:?Prepare the test bundle}
+  nextlog:
+    image: ghcr.io/human-centered-computing/nextlog@sha256:ecca59ed1140148d2e7f531a9bcc9314810d2e412db79713f2ce092c5d0acd7b
+    platform: linux/amd64
+    depends_on:
+      audit-database:
+        condition: service_healthy
+    networks: [identity, audit]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://audit-database:5432/nextlog
+      SPRING_DATASOURCE_USERNAME: nextlog
+      SPRING_DATASOURCE_PASSWORD: ${NEXTLIFE_LOG_DB_PASSWORD:?Prepare the test bundle}
+      NEXTLOG_SECURITY_ENABLED: "true"
+      NEXTLOG_INGEST_SECURITY_ENABLED: "true"
+      NEXTLOG_INGEST_API_KEY: ${NEXTLIFE_LOG_INGEST_KEY:?Prepare the test bundle}
+      NEXTLOG_ISSUER_URI: https://nextid.${NEXTLIFE_DOMAIN:?Prepare the test bundle}/realms/nextlife-local
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://nextid:8080/realms/nextlife-local/protocol/openid-connect/certs
+      NEXTLOG_IDENTITY_SERVER_URL: http://nextid:8080
+      NEXTLOG_IDENTITY_REALM: nextlife-local
+  audit-database:
+    image: docker.io/library/postgres@sha256:081f1bc7bd5e143dbb6e487b710bbc27712cdcfaced4c071b8e47349aa1b4171
+    platform: linux/amd64
+    networks: [audit]
+    environment:
+      POSTGRES_DB: nextlog
+      POSTGRES_USER: nextlog
+      POSTGRES_PASSWORD: ${NEXTLIFE_LOG_DB_PASSWORD:?Prepare the test bundle}
+    volumes: [audit_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, nextlog, -d, nextlog]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  audit_data:
+    labels:
+      org.nextlife.state: ${NEXTLIFE_STATE_ID:?Prepare the test bundle}
+networks:
+  audit:
+    internal: true
+    labels:
+      org.nextlife.state: ${NEXTLIFE_STATE_ID:?Prepare the test bundle}

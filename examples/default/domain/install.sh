@@ -49,7 +49,7 @@ curl_https() {
   fi
 }
 unset NEXTLIFE_DOMAIN NEXTLIFE_LISTEN_IP NEXTLIFE_STATE_ID NEXTLIFE_DB_PASSWORD
-unset NEXTLIFE_ADMIN_PASSWORD NEXTLIFE_VIEWER_PASSWORD
+unset NEXTLIFE_ADMIN_PASSWORD NEXTLIFE_VIEWER_PASSWORD NEXTLIFE_ROLE_SERVICE_SECRET NEXTLIFE_LOG_INGEST_KEY NEXTLIFE_LOG_DB_PASSWORD
 arch=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
 case "$arch" in linux/amd64|linux/x86_64) ;; *) echo "Requires a linux/amd64 Docker server." >&2; exit 1;; esac
 docker compose version >/dev/null
@@ -127,6 +127,10 @@ while IFS= read -r network; do
   fi
 done <<<"$networks"
 compose=(docker compose -p "$project" --env-file "$config" -f "$state/compose.yaml")
+if [[ -f "$state/compose.stage1.yaml" ]]; then
+  [[ "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 && "$domain" == *.test ]] || exit 2
+  compose+=(-f "$state/compose.stage1.yaml")
+fi
 if [[ -f "$override" ]]; then compose+=(-f "$override"); fi
 "${compose[@]}" config --quiet
 "${compose[@]}" pull

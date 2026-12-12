@@ -58,9 +58,10 @@ def private_network(value):
     return network
 
 
-def network_override(state, subnet):
+def network_override(state, subnet, stage1=False):
     lines = [f"# NEXTLIFE_NETWORK_CIDR={subnet}", "networks:"]
-    for name, child in zip(("edge", "identity", "database"), subnet.subnets(new_prefix=26)):
+    networks = ("edge", "identity", "database", "audit") if stage1 else ("edge", "identity", "database")
+    for name, child in zip(networks, subnet.subnets(new_prefix=26)):
         lines.extend((f"  {name}:", "    ipam:", "      config:", f"        - subnet: {child}",
                       "    labels:", "      org.nextlife.state: ${NEXTLIFE_STATE_ID}"))
     # This file is write-once. It leaves the original Compose bundle and secrets intact.
@@ -74,10 +75,12 @@ def project_name(value):
     raise argparse.ArgumentTypeError("Invalid project name.")
 
 
-def prepare(state, domain, certificate, key, listen_ip, subnet, project):
+def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False):
     project_name(project)
     if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
         raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
+    if stage1 and (not project.startswith("test-nextlife-session-") or subnet is None):
+        raise ValueError("Stage 1 requires a fresh named loopback test project and explicit test subnet.")
     plan = render(domain)
     check_certificate(certificate, key, plan["proxy"]["tlsHostnames"])
     compose = (HERE / "compose.yaml").read_text(encoding="utf-8")
@@ -120,6 +123,20 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project):
                              "temporary": False}],
         }],
     })
+    if stage1:
+        realm["roles"]["realm"].extend({"name": name} for name in ("nextrole.view", "nextlog.view"))
+        realm["users"][0]["realmRoles"].extend(("nextrole.view", "nextlog.view"))
+        realm["clients"].append({
+            "clientId": "nextrole-service", "publicClient": False, "enabled": True,
+            "protocol": "openid-connect", "clientAuthenticatorType": "client-secret",
+            "secret": "${NEXTLIFE_ROLE_SERVICE_SECRET}", "serviceAccountsEnabled": True,
+            "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
+        })
+        realm["users"].append({
+            "username": "service-account-nextrole-service", "enabled": True,
+            "serviceAccountClientId": "nextrole-service",
+            "clientRoles": {"realm-management": ["view-realm", "view-clients", "view-users"]},
+        })
     runtime = {
         **plan["portal"],
         "appName": "NextLife",
@@ -147,13 +164,20 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project):
     write_json(state, "realm.json", realm)
     write_json(state, "module-catalog.json", catalog)
     secret_keys = ("NEXTLIFE_DB_PASSWORD", "NEXTLIFE_ADMIN_PASSWORD", "NEXTLIFE_VIEWER_PASSWORD")
+    if stage1:
+        overlay = (HERE / "compose.stage1.yaml").read_text(encoding="utf-8")
+        refs = re.findall(r"^[ \t]+image:[ \t]+(\S+)[ \t]*$", overlay, re.MULTILINE)
+        if len(refs) != 3 or any(not re.fullmatch(r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", ref) for ref in refs):
+            raise ValueError("Stage 1 requires immutable image references.")
+        (state / "compose.stage1.yaml").write_text(overlay, encoding="utf-8")
+        secret_keys += ("NEXTLIFE_ROLE_SERVICE_SECRET", "NEXTLIFE_LOG_INGEST_KEY", "NEXTLIFE_LOG_DB_PASSWORD")
     env = [f"NEXTLIFE_DOMAIN={domain}", f"NEXTLIFE_LISTEN_IP={listen_ip}",
            f"NEXTLIFE_STATE_ID={secrets.token_hex(16)}"]
     env += [f"{name}={secrets.token_hex(24)}" for name in secret_keys]
     (state / "compose.env").write_text("\n".join(env) + "\n", encoding="utf-8")
     (state / "compose.env").chmod(0o600)
     if subnet is not None:
-        network_override(state, subnet)
+        network_override(state, subnet, stage1)
     if project.startswith("test-nextlife-"):
         (state / "test-nextlife.bundle").touch(mode=0o600, exist_ok=False)
 
@@ -169,9 +193,10 @@ def main():
     parser.add_argument("--network-cidr", type=private_network, metavar="PRIVATE_IPV4_24")
     parser.add_argument("--project", default="hc-nextlife-domain",
                         type=project_name)
+    parser.add_argument("--stage1", action="store_true")
     args = parser.parse_args()
     try:
-        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project)
+        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project, args.stage1)
     except subprocess.CalledProcessError:
         parser.exit(1, "OpenSSL could not validate the supplied TLS files. See README.\n")
     except (ValueError, OSError) as err:
