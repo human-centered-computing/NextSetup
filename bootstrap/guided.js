@@ -1,0 +1,377 @@
+"use strict";
+const el = id => document.getElementById(id);
+const candidate = location.hash.slice(1);
+const pairingPattern = /^[A-Za-z0-9_-]{43}$/;
+let token = pairingPattern.test(candidate) ? candidate : "";
+try {
+  if (token) sessionStorage.setItem("nextsetup-local-pairing",token);
+  else token = sessionStorage.getItem("nextsetup-local-pairing") || "";
+} catch {}
+const paired = pairingPattern.test(token);
+if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
+const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
+let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
+let countries = [], selectedCountry = null, selectedInstitution = null;
+const countryLabels={en:"Country",tr:"Ülke",de:"Land",ar:"البلد",ku:"Welat",es:"País","zh-CN":"国家",ja:"国"};
+const org = () => document.querySelector("input[name=institution]:checked")?.value;
+const language = () => el("language").value;
+const orgWords = () => organizationLabels[language()] || organizationLabels.en;
+const normalize = text => text.toLocaleLowerCase("tr").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
+const actions = () => institutionActions[language()] || institutionActions.en;
+function syncProfile(){
+  const other=pick()==="organizations";
+  el("organizations").hidden=!other;
+  el("default-domain").hidden=other;
+  el("next").disabled=!paired || (other ? !org() : pick()!=="default");
+  el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
+}
+function renderCountries(defaultCountry){
+  if(!countries.some(item=>item.id===selectedCountry))selectedCountry=defaultCountry;
+  const field=el("country");
+  field.replaceChildren(...countries.map(item=>new Option(item.name,item.id)));
+  if(selectedCountry)field.value=selectedCountry;
+  el("country-field").hidden=!countries.length;
+  field.disabled=catalogState!=="ready";
+}
+function renderList() {
+  const q=normalize(el("organization-search").value.trim());
+  const list=el("organization-list");
+  list.replaceChildren();
+  const matched=institutions.filter(x=>(!selectedCountry||x.country===selectedCountry)&&normalize(x.domain+" "+x.name).includes(q));
+  for(const item of matched) {
+    const label=document.createElement("label");label.className="profile-option";
+    const radio=document.createElement("input");radio.type="radio";radio.name="institution";radio.value=item.domain;radio.checked=item.domain===selectedInstitution;
+    const domain=document.createElement("span");
+    domain.textContent=item.name;
+    if(item.description) {const info=document.createElement("small");info.textContent=item.domain+" · "+item.description;domain.append(info);}
+    label.append(radio,domain);list.append(label);
+  }
+  showCatalogStatus();syncProfile();
+}
+function showCatalogStatus(){
+  const i=catalogState==="loading"?2:catalogState==="failed"?4:
+    catalogState==="ready"&&!el("organization-list").children.length?3:null;
+  el("catalog-status").textContent=i===null?"":orgWords()[i];
+}
+function showReview(){
+  const row=institutions.find(item=>item.domain===reviewedDomain);
+  el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
+}
+async function loadCatalog(){
+  const locale=language();
+  if (!paired || (catalogLocale===locale && (catalogState==="loading" || catalogState==="ready"))) return;
+  const request=++catalogRequest;
+  institutions=[];catalogLocale=locale;catalogState="loading";el("country").disabled=true;renderList();
+  try {
+    const result=await json("/api/profiles?locale="+encodeURIComponent(locale));
+    if(request!==catalogRequest) return;
+    if(result.locale!==locale) throw new Error();
+    institutions=result.profiles;countries=result.countries;catalogState="ready";renderCountries(result.defaultCountry);renderList();showReview();
+  } catch {
+    if(request===catalogRequest){catalogState="failed";renderList();}
+  }
+}
+el("profile-options").addEventListener("change",event=>{
+  if(event.target.name==="institution")selectedInstitution=event.target.value;
+  syncProfile();
+  if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
+});
+el("country").addEventListener("change",()=>{
+  selectedCountry=el("country").value;
+  selectedInstitution=null;
+  el("organization-search").value="";
+  renderList();
+});
+el("organization-search").addEventListener("input",()=>renderList());
+const headers = {Authorization:"Bearer "+token};
+let progressing = false, landingTab = null;
+const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
+let currentStep=0, currentNotice=null;
+function notice(index){currentNotice=index;translate();}
+function translate(){
+  const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  labelIds.forEach((id,i)=>{el(id).textContent=words[i]});
+  el("profile-legend").textContent=(guidedProfiles[lang]||guidedProfiles.en)[0];
+  ["organizations-label","search-label","institution-title","institution-note","institution-back"].forEach((id,i)=>{
+    el(id).textContent=orgWords()[[0,1,6,7,8][i]];
+  });
+  el("organizations-label").textContent=actions()[0];
+  el("country-label").textContent=countryLabels[lang]||countryLabels.en;
+  if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
+  el("domain-label").textContent=domainNames[lang] || domainNames.en;
+  showPasswordTools();
+  renderProgress();
+  el("preview-address-note").textContent=(previewAddressNotes[lang]||previewAddressNotes.en)+" nextlife."+chosenDomain();
+  el("language").setAttribute("aria-label",words[0]);
+  for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
+  if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
+  updateStepHeading();
+  renderFinalReview();
+}
+el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();};
+function step(number){currentStep=number;translate();}
+async function json(path, body) {
+  const response=await fetch(path, body === undefined ? {headers} : {
+    method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)
+  });
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+const domainNames={en:"Domain name",tr:"Alan adı",de:"Domainname",ar:"\u0627\u0644\u0646\u0637\u0627\u0642",ku:"Navê domainê",es:"Dominio","zh-CN":"\u57df\u540d",ja:"\u30c9\u30e1\u30a4\u30f3"};
+const previewAddressNotes={
+  en:"Local preview only. DNS has not been verified for",
+  tr:"Bu yalnızca yerel önizlemedir. DNS doğrulanmadı:",
+  de:"Nur lokale Vorschau. DNS wurde nicht geprüft für",
+  ar:"معاينة محلية فقط. لم يتم التحقق من DNS للنطاق",
+  ku:"Tenê pêşdîtina herêmî. DNS nehatiye piştrastkirin ji bo",
+  es:"Solo vista previa local. No se ha verificado el DNS de",
+  "zh-CN":"仅为本地预览，尚未验证以下域名的 DNS：",
+  ja:"ローカルプレビューのみ。次のドメインの DNS は未確認です："
+};
+const domainInput=el("domain");
+const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com";
+el("next").onclick=()=>{
+  if(!paired) return;
+  if(pick()==="organizations" && org()) {
+    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;return;
+  }
+  if(pick()!=="default") return;
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
+    domainInput.setCustomValidity("Invalid domain");domainInput.reportValidity();domainInput.setCustomValidity("");return;
+  }
+  el("chosen-domain").textContent="nextlife."+chosenDomain();
+  el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
+};
+el("institution-back").onclick=()=>{el("institution-review").hidden=true;el("profile").hidden=false;};
+const passwordTools = {
+  en:["Show password","Hide password","Copy password","Password copied to the clipboard.","Could not copy. Show the password and copy it manually."],
+  tr:["Parolayı göster","Parolayı gizle","Parolayı kopyala","Parola panoya kopyalandı.","Kopyalanamadı. Parolayı gösterip elle kopyalayabilirsiniz."],
+  de:["Passwort anzeigen","Passwort verbergen","Passwort kopieren","Passwort in die Zwischenablage kopiert.","Kopieren fehlgeschlagen. Zeigen Sie das Passwort an und kopieren Sie es manuell."],
+  ar:["إظهار كلمة المرور","إخفاء كلمة المرور","نسخ كلمة المرور","نُسخت كلمة المرور إلى الحافظة.","تعذر النسخ. أظهر كلمة المرور وانسخها يدويًا."],
+  ku:["Şîfreyê nîşan bide","Şîfreyê veşêre","Şîfreyê kopî bike","Şîfre li panoyê hat kopîkirin.","Kopî nebû. Şîfreyê nîşan bide û bi destan kopî bike."],
+  es:["Mostrar contraseña","Ocultar contraseña","Copiar contraseña","Contraseña copiada al portapapeles.","No se pudo copiar. Muestra la contraseña y cópiala manualmente."],
+  "zh-CN":["显示密码","隐藏密码","复制密码","密码已复制到剪贴板。","无法复制。请显示密码并手动复制。"],
+  ja:["パスワードを表示","パスワードを隠す","パスワードをコピー","パスワードをクリップボードにコピーしました。","コピーできませんでした。パスワードを表示して手動でコピーしてください。"]
+};
+let passwordFeedback=null, copyRequest=0;
+function showPasswordTools(){
+  const words=passwordTools[language()]||passwordTools.en;
+  el("toggle-password").textContent=words[el("password").type==="password"?0:1];
+  el("copy-password").textContent=words[2];
+  el("copy-password").disabled=!el("password").value;
+  el("password-feedback").textContent=passwordFeedback===null?"":words[passwordFeedback];
+}
+function setPasswordVisible(visible){
+  el("password").type=visible?"text":"password";
+  showPasswordTools();
+}
+async function copyPassword(){
+  const password=el("password").value, request=++copyRequest;
+  if(!password)return;
+  let result;
+  try {await navigator.clipboard.writeText(password);result=3;}
+  catch {result=4;}
+  if(request===copyRequest && el("password").value===password){
+    passwordFeedback=result;showPasswordTools();
+  }
+}
+el("toggle-password").onclick=()=>setPasswordVisible(el("password").type==="password");
+el("copy-password").onclick=copyPassword;
+el("password").addEventListener("input",()=>{copyRequest++;passwordFeedback=null;showPasswordTools();});
+el("suggest").onclick=()=>{
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const value = "Aa9!" + Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+  el("password").value=el("repeat").value=value;
+  passwordFeedback=null;
+  setPasswordVisible(true);
+  copyPassword();
+};
+function download(username,password) {
+  const url=URL.createObjectURL(new Blob(["Username: "+username+"\nPassword: "+password+"\n"],{type:"text/plain"}));
+  const a=document.createElement("a");
+  a.href=url;a.download="nextlife-admin.txt";document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30_000);
+}
+function reserveLandingTab(){
+  try {
+    landingTab=window.open("about:blank","_blank");
+    if(!landingTab) return;
+    landingTab.opener=null;
+    landingTab.document.documentElement.lang=language();
+    landingTab.document.title="NextLife";
+    landingTab.document.body.textContent=(guidedMessages[language()]||guidedMessages.en)[2];
+  }catch{landingTab=null;}
+}
+function finishLandingTab(opened){
+  const pending=landingTab;
+  landingTab=null;
+  try {
+    if(!pending || pending.closed || pending.location.href!=="about:blank")return;
+    if(opened)pending.location.replace(el("landing-link").href);
+    else pending.close();
+  }catch{/* Browser restrictions leave the manual link available. */}
+}
+el("account").onsubmit=async(event)=>{
+  event.preventDefault();
+  if (!paired || progressing) return;
+  const username=el("username").value, password=el("password").value;
+  if (password!==el("repeat").value) {notice(0);return;}
+  progressing=true;el("start").disabled=true;
+  reserveLandingTab();
+  try {
+    await json("/api/start",{domain:chosenDomain(),username,password});
+    if (el("backup").checked) download(username,password);
+    el("password").value=el("repeat").value="";
+    copyRequest++;passwordFeedback=null;setPasswordVisible(false);
+    el("credentials").hidden=true;step(2);
+    await poll();
+  }catch{
+    finishLandingTab(false);
+    progressing=false;el("start").disabled=false;
+    notice(1);
+  }
+};
+const progressText={
+  en:["Required modules","NextSetup downloads the images, starts the services and checks the local connection. No action is needed while this runs.","Preparing","Checking cached images; downloading missing images from GitHub and Docker Hub","Starting Docker services","Running local checks","Waiting","Downloading","Downloaded","Starting","Ready","Error","Checking","Passed","Local checks","NextLife HTTPS","NextID sign-in endpoint","Browser sign-in and DNS are not tested here.","Installation paused before completion."],
+  tr:["Zorunlu modüller","NextSetup imajları indirir, servisleri başlatır ve yerel bağlantıyı doğrular. Bu sırada bir işlem yapmanız gerekmez.","Hazırlanıyor","Yerel imajlar kontrol ediliyor; eksikler GitHub ve Docker Hub’dan indiriliyor","Docker servisleri başlatılıyor","Yerel testler yapılıyor","Bekliyor","İndiriliyor","İndirildi","Başlatılıyor","Hazır","Hata","Kontrol ediliyor","Geçti","Yerel doğrulamalar","NextLife HTTPS","NextID giriş adresi","Tarayıcıdan oturum açma ve DNS bu adımda sınanmaz.","Kurulum tamamlanmadan durdu."],
+  de:["Erforderliche Module","NextSetup lädt Images, startet Dienste und prüft die lokale Verbindung.","Vorbereitung","Download von GitHub und Docker Hub","Docker-Dienste werden gestartet","Lokale Prüfungen laufen","Wartet","Wird geladen","Heruntergeladen","Startet","Bereit","Fehler","Wird geprüft","Bestanden","Lokale Prüfungen","NextLife HTTPS","NextID-Anmeldeadresse","Browser-Anmeldung und DNS werden hier nicht geprüft.","Installation vor Abschluss gestoppt."],
+  ar:["الوحدات المطلوبة","ينزّل NextSetup الصور ويشغّل الخدمات ويتحقق من الاتصال المحلي.","جارٍ التحضير","تنزيل من GitHub وDocker Hub","تشغيل خدمات Docker","إجراء الفحوص المحلية","في الانتظار","جارٍ التنزيل","تم التنزيل","جارٍ التشغيل","جاهز","خطأ","جارٍ التحقق","نجح","الفحوص المحلية","NextLife HTTPS","عنوان تسجيل الدخول في NextID","لا يتم هنا اختبار تسجيل الدخول عبر المتصفح أو DNS.","توقف التثبيت قبل اكتماله."],
+  ku:["Modulên pêwîst","NextSetup wêneyan dadixe, xizmetan dide destpêkirin û girêdana herêmî kontrol dike.","Amadekirin","Daxistin ji GitHub û Docker Hub","Xizmetên Docker dest pê dikin","Kontrolên herêmî tên kirin","Li bendê","Tê daxistin","Hat daxistin","Dest pê dike","Amade","Çewtî","Tê kontrolkirin","Derbas bû","Kontrolên herêmî","NextLife HTTPS","Navnîşana têketina NextID","Têketina gerokê û DNS li vir nayên ceribandin.","Sazkirin berî temambûnê rawestiya."],
+  es:["Módulos requeridos","NextSetup descarga las imágenes, inicia los servicios y verifica la conexión local.","Preparando","Descargando de GitHub y Docker Hub","Iniciando servicios Docker","Ejecutando comprobaciones locales","En espera","Descargando","Descargado","Iniciando","Listo","Error","Comprobando","Correcto","Comprobaciones locales","NextLife HTTPS","Dirección de inicio de sesión de NextID","El inicio de sesión en el navegador y el DNS no se comprueban aquí.","La instalación se detuvo antes de completarse."],
+  "zh-CN":["必需模块","NextSetup 会下载镜像、启动服务并检查本地连接。","正在准备","正在从 GitHub 和 Docker Hub 下载","正在启动 Docker 服务","正在进行本地检查","等待中","正在下载","已下载","正在启动","已就绪","错误","正在检查","已通过","本地检查","NextLife HTTPS","NextID 登录地址","此步骤不测试浏览器登录或 DNS。","安装未完成，已停止。"],
+  ja:["必須モジュール","NextSetup がイメージを取得してサービスを起動し、ローカル接続を確認します。","準備中","GitHub と Docker Hub から取得中","Docker サービスを起動中","ローカル確認を実行中","待機中","取得中","取得済み","起動中","準備完了","エラー","確認中","合格","ローカル確認","NextLife HTTPS","NextID ログイン先","ブラウザーでのログインと DNS はここでは確認しません。","インストールが完了前に停止しました。"]
+};
+const moduleInfo={
+  gateway:["NextLife Gateway · NextDesign","GitHub (GHCR)"],
+  nextid:["NextID","GitHub (GHCR)"],nextrole:["NextRole","GitHub (GHCR)"],nextlog:["NextLog","GitHub (GHCR)"],
+  postgres:["PostgreSQL · NextID","Docker Hub"],"audit-database":["PostgreSQL · NextLog","Docker Hub"]
+};
+const progressStates={waiting:6,downloading:7,downloaded:8,starting:9,ready:10,failed:11,checking:12,passed:13};
+let coreProgress=null, previousProgressRender="";
+function renderProgress(){
+  if(!coreProgress)return;
+  const snapshot=JSON.stringify([language(),coreProgress]);
+  if(snapshot===previousProgressRender)return;
+  previousProgressRender=snapshot;
+  const words=progressText[language()]||progressText.en;
+  const rows=(list, items)=>{
+    list.replaceChildren(...items.map(([name,source,state])=>{
+      if(!Object.hasOwn(progressStates,state))state="waiting";
+      const li=document.createElement("li"), title=document.createElement("span"), badge=document.createElement("span");
+      title.textContent=name;
+      if(source){const small=document.createElement("small");small.textContent=source;title.append(small);}
+      badge.className="progress-badge";badge.dataset.state=state;badge.textContent=words[progressStates[state]];
+      li.append(title,badge);return li;
+    }));
+  };
+  el("install-progress").hidden=false;
+  el("progress-title").textContent=words[0];
+  el("progress-intro").textContent=words[1];
+  const phase=coreProgress.interrupted?words[18]:
+    coreProgress.complete?guidedLocales[language()][14]:
+    words[({preparing:2,downloading:3,starting:4,verifying:5})[coreProgress.phase]||2];
+  if(el("progress-phase").textContent!==phase)el("progress-phase").textContent=phase;
+  rows(el("module-progress"),Object.entries(moduleInfo).map(([key,[name,source]])=>[name,source,coreProgress.services[key]]));
+  el("checks-progress").hidden=coreProgress.phase!=="verifying";
+  el("checks-title").textContent=words[14];
+  el("checks-note").textContent=words[17];
+  rows(el("checks-list"),["https","identity"].map((key,index)=>[words[15+index],null,coreProgress.checks[key]]));
+}
+async function poll() {
+  try{
+    const {state,progress,review,canOpenPilot,pilotHost}=await json("/api/status");
+    if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
+      coreProgress={...progress,complete:state==="core_verified"};
+      if(state==="starting_core"){
+        currentStep=2;
+        el("profile").hidden=true;
+        el("credentials").hidden=true;
+        updateStepHeading();
+      }
+      renderProgress();
+    }
+    if (state==="starting_landing" || state==="starting_core") {
+      if(state==="starting_landing"){el("profile").hidden=true;el("credentials").hidden=true;currentStep=2;notice(2);}
+      else if(!progress)notice(3);
+      else {currentNotice=null;el("status").textContent="";}
+      setTimeout(poll,900);
+    }else if(state==="awaiting_landing_confirmation"){
+      el("profile").hidden=true;el("credentials").hidden=true;el("approval").hidden=false;currentStep=2;finishLandingTab(true);notice(4);
+    }else if(state==="core_verified"){
+      finishLandingTab(false);
+      el("profile").hidden=true;el("credentials").hidden=true;el("approval").hidden=true;
+      pilotReview=review||"pending";pilotLocalHost=pilotHost||"";pilotAvailable=canOpenPilot===true;currentNotice=null;el("status").textContent="";
+      step(3);
+    }else if(state==="failed"){
+      finishLandingTab(false);
+      step(4); el("errors").hidden=false;
+      el("report").textContent=JSON.stringify(await json("/api/report"),null,2);
+      notice(6);
+    }else if(state==="report_failed"){
+      finishLandingTab(false);
+      notice(7);
+    }
+  }catch{notice(8);}
+}
+async function confirm(opened){
+  if (el("approval").hidden) return;
+  el("approval").hidden=true;
+  try {await json("/api/confirm",{opened});await poll();}
+  catch{el("approval").hidden=false;notice(9);}
+}
+el("yes").onclick=()=>confirm(true);
+el("no").onclick=()=>confirm(false);
+
+const finalText={
+  en:["4 steps left","3 steps left","2 steps left","Final step","Open NextLife","Open","Sign in with the account you created. Open Home / Applications, then sign out.","Sign-in and sign-out worked","Local browser check confirmed by you.","This test does not verify public DNS or continue into NextMonitor.","The isolated Chrome window could not open.","This action is currently available on macOS with Google Chrome.","Opening Chrome…","Local setup checked"],
+  tr:["4 adım kaldı","3 adım kaldı","2 adım kaldı","Son adım","NextLife’ı aç","Aç","Oluşturduğunuz hesapla giriş yapın. Ana Sayfa / Uygulamalar’ı açıp ardından çıkış yapın.","Giriş ve çıkış çalıştı","Yerel tarayıcı testini onayladınız.","Bu test canlı DNS’i doğrulamaz ve NextMonitor’a geçmez.","Ayrı Chrome penceresi açılamadı.","Bu işlem şu anda Google Chrome yüklü Mac’lerde kullanılabilir.","Chrome açılıyor…","Yerel kurulum doğrulandı"],
+  de:["Noch 4 Schritte","Noch 3 Schritte","Noch 2 Schritte","Letzter Schritt","NextLife öffnen","Öffnen","Mit dem erstellten Konto anmelden, Home / Anwendungen öffnen und abmelden.","An- und Abmeldung erfolgreich","Sie haben die lokale Browserprüfung bestätigt.","Öffentliches DNS und NextMonitor sind nicht Teil dieses Tests.","Das separate Chrome-Fenster konnte nicht geöffnet werden.","Diese Aktion ist derzeit auf macOS mit Google Chrome verfügbar.","Chrome wird geöffnet…","Lokale Installation geprüft"],
+  ar:["تبقّت 4 خطوات","تبقّت 3 خطوات","تبقّت خطوتان","الخطوة الأخيرة","فتح NextLife","فتح","سجّل الدخول بالحساب الذي أنشأته، وافتح الصفحة الرئيسية أو التطبيقات ثم سجّل الخروج.","نجح تسجيل الدخول والخروج","أكدتَ فحص المتصفح المحلي.","لا يتحقق هذا الاختبار من DNS العام ولا ينتقل إلى NextMonitor.","تعذر فتح نافذة Chrome المنفصلة.","هذا الإجراء متاح حاليًا على macOS مع Google Chrome.","جارٍ فتح Chrome…","تم التحقق من التثبيت المحلي"],
+  ku:["4 gav mane","3 gav mane","2 gav mane","Gava dawî","NextLife veke","Veke","Bi hesabê xwe têkeve, Mal / Sepanan veke û derkeve.","Têketin û derketin serkeftî bûn","Te kontrola geroka herêmî piştrast kir.","Ev test DNS a giştî kontrol nake û derbasî NextMonitor nabe.","Paceya Chrome ya cuda venebû.","Bi Google Chrome li ser macOS tê bikaranîn.","Chrome vedibe…","Sazkirina herêmî hat kontrolkirin"],
+  es:["Quedan 4 pasos","Quedan 3 pasos","Quedan 2 pasos","Último paso","Abrir NextLife","Abrir","Inicia sesión con la cuenta creada, abre Inicio / Aplicaciones y cierra sesión.","El inicio y el cierre de sesión funcionaron","Has confirmado la comprobación local.","Esta prueba no verifica el DNS público ni abre NextMonitor.","No se pudo abrir la ventana independiente de Chrome.","Disponible actualmente en macOS con Google Chrome.","Abriendo Chrome…","Instalación local comprobada"],
+  "zh-CN":["还剩 4 步","还剩 3 步","还剩 2 步","最后一步","打开 NextLife","打开","登录之前创建的账户，打开主页／应用，然后退出。","登录和退出成功","您已确认本地浏览器检查。","这不会验证公共 DNS，也不会进入 NextMonitor。","无法打开独立的 Chrome 窗口。","此操作目前支持安装了 Google Chrome 的 macOS。","正在打开 Chrome…","本地安装已检查"],
+  ja:["あと4ステップ","あと3ステップ","あと2ステップ","最後のステップ","NextLifeを開く","開く","作成したアカウントでログインし、ホーム／アプリを開いてからログアウトしてください。","ログインとログアウトを確認","ローカルのブラウザー確認が完了しました。","公開DNSの確認やNextMonitorへの移行は行いません。","分離したChromeウィンドウを開けませんでした。","現在はGoogle Chromeを備えたmacOSで利用できます。","Chromeを起動中…","ローカルインストールを確認済み"]
+};
+let pilotReview="pending", pilotLocalHost="", pilotAvailable=false, pilotNotice=null, pilotAction=false;
+const reviewTitles={en:"Sign-in and sign-out",tr:"Giriş ve çıkış",de:"An- und Abmeldung",ar:"تسجيل الدخول والخروج",ku:"Têketin û derketin",es:"Inicio y cierre de sesión","zh-CN":"登录与退出",ja:"ログインとログアウト"};
+const finalWords=()=>finalText[language()]||finalText.en;
+function updateStepHeading(){
+  const words=guidedLocales[language()];
+  el("steps-left").textContent=currentStep===4||pilotReview==="confirmed"?"":finalWords()[currentStep];
+  el("heading").textContent=currentStep===3?(pilotReview==="confirmed"?finalWords()[13]:finalWords()[4]):
+    currentStep===2&&coreProgress?(coreProgress.phase==="verifying"?(progressText[language()]||progressText.en)[5]:(progressText[language()]||progressText.en)[0]):words[11+currentStep];
+}
+function renderFinalReview(){
+  const words=finalWords();
+  el("final-review").hidden=currentStep!==3;
+  if(currentStep!==3)return;
+  el("review-title").textContent=reviewTitles[language()]||reviewTitles.en;
+  el("review-guide").textContent=words[6];
+  el("review-host").textContent=pilotLocalHost;
+  el("open-pilot").textContent=pilotLocalHost?words[5]+" · "+pilotLocalHost:words[5];
+  el("open-pilot").disabled=pilotAction||!pilotAvailable;
+  el("confirm-browser-check").textContent=words[7];
+  el("confirm-browser-check").disabled=pilotAction||pilotReview!=="browser_opened";
+  el("review-result").textContent=pilotReview==="confirmed"?words[8]:!pilotAvailable?words[11]:
+    pilotNotice!==null?words[pilotNotice]:"";
+  el("review-scope").textContent=words[9];
+}
+async function changeReview(path){
+  if(pilotAction)return;
+  pilotAction=true;pilotNotice=path==="/api/open-pilot"?12:null;renderFinalReview();
+  try {
+    const result=await json(path,{});
+    pilotReview=result.review;pilotNotice=null;
+  } catch {
+    pilotNotice=10;
+  } finally {
+    pilotAction=false;updateStepHeading();renderFinalReview();
+  }
+}
+el("open-pilot").onclick=()=>changeReview("/api/open-pilot");
+el("confirm-browser-check").onclick=()=>changeReview("/api/confirm-browser-check");
+
+translate();
+if(paired)poll();

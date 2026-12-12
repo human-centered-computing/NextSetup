@@ -2,12 +2,15 @@
 """Write a private HTTPS Compose bundle without starting any services."""
 
 import argparse
+import base64
+import hashlib
 import ipaddress
 import json
 from pathlib import Path
 import re
 import secrets
 import subprocess
+import sys
 
 from render import DEFAULT_DOMAIN, base_domain, render
 
@@ -58,9 +61,10 @@ def private_network(value):
     return network
 
 
-def network_override(state, subnet):
+def network_override(state, subnet, stage1=False):
     lines = [f"# NEXTLIFE_NETWORK_CIDR={subnet}", "networks:"]
-    for name, child in zip(("edge", "identity", "database"), subnet.subnets(new_prefix=26)):
+    networks = ("edge", "identity", "database", "audit") if stage1 else ("edge", "identity", "database")
+    for name, child in zip(networks, subnet.subnets(new_prefix=26)):
         lines.extend((f"  {name}:", "    ipam:", "      config:", f"        - subnet: {child}",
                       "    labels:", "      org.nextlife.state: ${NEXTLIFE_STATE_ID}"))
     # This file is write-once. It leaves the original Compose bundle and secrets intact.
@@ -68,9 +72,52 @@ def network_override(state, subnet):
         out.write("\n".join(lines) + "\n")
 
 
-def prepare(state, domain, certificate, key, listen_ip, subnet, project):
-    if project == "test-nextlife-setup" and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
+def project_name(value):
+    if value in ("hc-nextlife", "hc-nextlife-domain", "test-nextlife-setup") or re.fullmatch(r"test-nextlife-session-[0-9a-f]{12}", value):
+        return value
+    raise argparse.ArgumentTypeError("Invalid project name.")
+
+
+def read_operator(stream):
+    try:
+        raw = stream.read(2049)
+        if len(raw) > 2048:
+            raise ValueError
+        value = json.loads(raw)
+        if not isinstance(value, dict) or set(value) != {"username", "password"}:
+            raise ValueError
+        username, password = value["username"], value["password"]
+        if (not isinstance(username, str) or not re.fullmatch(r"[a-z][a-z0-9._-]{2,63}", username)
+                or username in {"nextlife-local-admin", "nextlife-local-viewer"}
+                or not isinstance(password, str) or not 16 <= len(password) <= 128
+                or any(not 33 <= ord(ch) <= 126 for ch in password)
+                or not all(re.search(pattern, password) for pattern in (r"[A-Z]", r"[a-z]", r"[0-9]", r"[^a-zA-Z0-9]"))
+                or username in password.lower()):
+            raise ValueError
+    except (ValueError, UnicodeError):
+        raise ValueError("Invalid initial operator credentials.") from None
+    salt = secrets.token_bytes(16)
+    iterations = 600_000
+    key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    return username, {"type": "password", "temporary": False,
+                      "credentialData": json.dumps({"algorithm": "pbkdf2-sha256", "hashIterations": iterations,
+                                                    "additionalParameters": {}}),
+                      "secretData": json.dumps({"value": base64.b64encode(key).decode(),
+                                                "salt": base64.b64encode(salt).decode(),
+                                                "additionalParameters": {}})}
+
+
+def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False, operator=None, *, guided_local=False):
+    project_name(project)
+    domain = base_domain(domain)
+    if guided_local and (not stage1 or not project.startswith("test-nextlife-session-") or str(listen_ip) != "127.0.0.1"):
+        raise ValueError("Guided local setup requires a fresh loopback pilot.")
+    if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or (not domain.endswith(".test") and not guided_local)):
         raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
+    if stage1 and (not project.startswith("test-nextlife-session-") or subnet is None):
+        raise ValueError("Stage 1 requires a fresh named loopback test project and explicit test subnet.")
+    if operator is not None and not stage1:
+        raise ValueError("Initial operator enrollment is limited to a fresh Stage 1 test.")
     plan = render(domain)
     check_certificate(certificate, key, plan["proxy"]["tlsHostnames"])
     compose = (HERE / "compose.yaml").read_text(encoding="utf-8")
@@ -113,6 +160,29 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project):
                              "temporary": False}],
         }],
     })
+    if stage1:
+        realm["roles"]["realm"].extend({"name": name} for name in ("nextrole.view", "nextlog.audit.view"))
+        realm["users"][0]["realmRoles"].extend(("nextrole.view", "nextlog.audit.view"))
+        realm["clients"].append({
+            "clientId": "nextrole-service", "publicClient": False, "enabled": True,
+            "protocol": "openid-connect", "clientAuthenticatorType": "client-secret",
+            "secret": "${NEXTLIFE_ROLE_SERVICE_SECRET}", "serviceAccountsEnabled": True,
+            "standardFlowEnabled": False, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False,
+        })
+        realm["users"].append({
+            "username": "service-account-nextrole-service", "enabled": True,
+            "serviceAccountClientId": "nextrole-service",
+            "clientRoles": {"realm-management": ["view-realm", "view-clients", "view-users"]},
+        })
+    if operator is not None:
+        username, credential = operator
+        realm["users"].append({
+            "username": username, "enabled": True, "emailVerified": True,
+            "firstName": "Local", "lastName": "Operator",
+            "email": f"{username}@example.invalid",
+            "realmRoles": ["nextid.view", "nextrole.view", "nextlog.audit.view"],
+            "credentials": [credential],
+        })
     runtime = {
         **plan["portal"],
         "appName": "NextLife",
@@ -122,6 +192,9 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project):
         "theme": {"provider": "nextdesign", "manifestUrl": "/api/nextdesign/theme",
                   "fallbackManifestUrl": "/assets/nextdesign/theme-manifest.json"},
     }
+    if guided_local:
+        # NextDesign already ships the shared landing and shell; do not select the minimal pilot UI.
+        runtime.pop("deploymentMode", None)
     catalog = {
         "institution": None,
         "identity": "NextID",
@@ -140,14 +213,23 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project):
     write_json(state, "realm.json", realm)
     write_json(state, "module-catalog.json", catalog)
     secret_keys = ("NEXTLIFE_DB_PASSWORD", "NEXTLIFE_ADMIN_PASSWORD", "NEXTLIFE_VIEWER_PASSWORD")
+    if stage1:
+        overlay = (HERE / "compose.stage1.yaml").read_text(encoding="utf-8")
+        refs = re.findall(r"^[ \t]+image:[ \t]+(\S+)[ \t]*$", overlay, re.MULTILINE)
+        if len(refs) != 3 or any(not re.fullmatch(r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", ref) for ref in refs):
+            raise ValueError("Stage 1 requires immutable image references.")
+        (state / "compose.stage1.yaml").write_text(overlay, encoding="utf-8")
+        secret_keys += ("NEXTLIFE_ROLE_SERVICE_SECRET", "NEXTLIFE_LOG_INGEST_KEY", "NEXTLIFE_LOG_DB_PASSWORD")
     env = [f"NEXTLIFE_DOMAIN={domain}", f"NEXTLIFE_LISTEN_IP={listen_ip}",
            f"NEXTLIFE_STATE_ID={secrets.token_hex(16)}"]
     env += [f"{name}={secrets.token_hex(24)}" for name in secret_keys]
     (state / "compose.env").write_text("\n".join(env) + "\n", encoding="utf-8")
     (state / "compose.env").chmod(0o600)
     if subnet is not None:
-        network_override(state, subnet)
-    if project == "test-nextlife-setup":
+        network_override(state, subnet, stage1)
+    if guided_local:
+        (state / "guided-local-domain").write_text(domain+"\n", encoding="ascii")
+    if project.startswith("test-nextlife-"):
         (state / "test-nextlife.bundle").touch(mode=0o600, exist_ok=False)
 
 
@@ -161,10 +243,15 @@ def main():
                         help="host interface; default 127.0.0.1")
     parser.add_argument("--network-cidr", type=private_network, metavar="PRIVATE_IPV4_24")
     parser.add_argument("--project", default="hc-nextlife-domain",
-                        choices=("hc-nextlife", "hc-nextlife-domain", "test-nextlife-setup"))
+                        type=project_name)
+    parser.add_argument("--stage1", action="store_true")
+    parser.add_argument("--operator-stdin", action="store_true", help="test-only initial operator JSON on stdin")
     args = parser.parse_args()
     try:
-        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project)
+        if args.operator_stdin and not args.stage1:
+            raise ValueError("Operator enrollment requires --stage1.")
+        operator = read_operator(sys.stdin) if args.operator_stdin else None
+        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project, args.stage1, operator)
     except subprocess.CalledProcessError:
         parser.exit(1, "OpenSSL could not validate the supplied TLS files. See README.\n")
     except (ValueError, OSError) as err:

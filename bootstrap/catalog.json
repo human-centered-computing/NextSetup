@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 2,
+  "profiles": [
+    {
+      "domain": "hacettepe.edu.tr",
+      "translations": {
+        "ar": {
+          "name": "جامعة حاجت تبه",
+          "description": "ملف إعداد مرجعي لـ جامعة حاجت تبه."
+        },
+        "de": {
+          "name": "Hacettepe-Universität",
+          "description": "Beispielkonfiguration für Hacettepe-Universität."
+        },
+        "en": {
+          "name": "Hacettepe University",
+          "description": "Reference configuration profile for Hacettepe University."
+        },
+        "es": {
+          "name": "Universidad Hacettepe",
+          "description": "Perfil de configuración de referencia para Universidad Hacettepe."
+        },
+        "ja": {
+          "name": "ハジェテペ大学",
+          "description": "ハジェテペ大学向けの参考設定プロファイル。"
+        },
+        "ku": {
+          "name": "Zanîngeha Hacettepeyê",
+          "description": "Profîla mîhengên nimûne ji bo Zanîngeha Hacettepeyê."
+        },
+        "tr": {
+          "name": "Hacettepe Üniversitesi",
+          "description": "Hacettepe Üniversitesi için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "哈杰泰佩大学",
+          "description": "哈杰泰佩大学的参考配置。"
+        }
+      },
+      "country": "tr"
+    },
+    {
+      "domain": "harran.edu.tr",
+      "translations": {
+        "ar": {
+          "name": "جامعة حران",
+          "description": "ملف إعداد لجامعة حران."
+        },
+        "de": {
+          "name": "Universität Harran",
+          "description": "Konfigurationsprofil für die Universität Harran."
+        },
+        "en": {
+          "name": "Harran University",
+          "description": "Configuration profile for Harran University."
+        },
+        "es": {
+          "name": "Universidad de Harran",
+          "description": "Perfil de configuración para la Universidad de Harran."
+        },
+        "ja": {
+          "name": "ハッラン大学",
+          "description": "ハッラン大学向けの設定プロファイル。"
+        },
+        "ku": {
+          "name": "Zanîngeha Harranê",
+          "description": "Profîla mîhengan ji bo Zanîngeha Harranê."
+        },
+        "tr": {
+          "name": "Harran Üniversitesi",
+          "description": "Harran Üniversitesi için hazırlanan yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "哈兰大学",
+          "description": "面向哈兰大学的配置档案。"
+        }
+      },
+      "country": "tr"
+    },
+    {
+      "domain": "hs-rm.de",
+      "translations": {
+        "ar": {
+          "name": "جامعة راين ماين للعلوم التطبيقية",
+          "description": "ملف إعداد مرجعي لجامعة راين ماين للعلوم التطبيقية."
+        },
+        "de": {
+          "name": "Hochschule RheinMain",
+          "description": "Referenzprofil für die Hochschule RheinMain."
+        },
+        "en": {
+          "name": "Hochschule RheinMain",
+          "description": "Reference configuration profile for Hochschule RheinMain."
+        },
+        "es": {
+          "name": "Hochschule RheinMain",
+          "description": "Perfil de configuración de referencia para Hochschule RheinMain."
+        },
+        "ja": {
+          "name": "ラインマイン応用科学大学",
+          "description": "ラインマイン応用科学大学の参照設定プロファイル。"
+        },
+        "ku": {
+          "name": "Hochschule RheinMain",
+          "description": "Profîla mînak a veavakirinê ji bo Hochschule RheinMain."
+        },
+        "tr": {
+          "name": "Hochschule RheinMain",
+          "description": "Hochschule RheinMain için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "莱茵美因应用科学大学",
+          "description": "莱茵美因应用科学大学的参考配置文件。"
+        }
+      },
+      "country": "de"
+    },
+    {
+      "domain": "sanliurfa.bel.tr",
+      "translations": {
+        "ar": {
+          "name": "بلدية شانلي أورفا الكبرى",
+          "description": "ملف إعداد مرجعي لبلدية شانلي أورفا الكبرى."
+        },
+        "de": {
+          "name": "Großstadtgemeinde Şanlıurfa",
+          "description": "Referenzprofil für die Großstadtgemeinde Şanlıurfa."
+        },
+        "en": {
+          "name": "Şanlıurfa Metropolitan Municipality",
+          "description": "Reference configuration profile for Şanlıurfa Metropolitan Municipality."
+        },
+        "es": {
+          "name": "Municipalidad Metropolitana de Şanlıurfa",
+          "description": "Perfil de configuración de referencia para la Municipalidad Metropolitana de Şanlıurfa."
+        },
+        "ja": {
+          "name": "シャンルウルファ大都市自治体",
+          "description": "シャンルウルファ大都市自治体向けの参照設定プロファイル。"
+        },
+        "ku": {
+          "name": "Şaredariya Bajarê Mezin a Riha",
+          "description": "Profîla mîhengên nimûne ji bo Şaredariya Bajarê Mezin a Riha."
+        },
+        "tr": {
+          "name": "Şanlıurfa Büyükşehir Belediyesi",
+          "description": "Şanlıurfa Büyükşehir Belediyesi için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "尚勒乌尔法大都会市政府",
+          "description": "面向尚勒乌尔法大都会市政府的参考配置。"
+        }
+      },
+      "country": "tr"
+    },
+    {
+      "domain": "siverek.bel.tr",
+      "translations": {
+        "ar": {
+          "name": "بلدية سيفريك",
+          "description": "ملف إعداد مرجعي لـ بلدية سيفريك."
+        },
+        "de": {
+          "name": "Stadtverwaltung Siverek",
+          "description": "Beispielkonfiguration für Stadtverwaltung Siverek."
+        },
+        "en": {
+          "name": "Siverek Municipality",
+          "description": "Reference configuration profile for Siverek Municipality."
+        },
+        "es": {
+          "name": "Municipio de Siverek",
+          "description": "Perfil de configuración de referencia para Municipio de Siverek."
+        },
+        "ja": {
+          "name": "シヴェレク市役所",
+          "description": "シヴェレク市役所向けの参考設定プロファイル。"
+        },
+        "ku": {
+          "name": "Şaredariya Sêwregê",
+          "description": "Profîla mîhengên nimûne ji bo Şaredariya Sêwregê."
+        },
+        "tr": {
+          "name": "Siverek Belediyesi",
+          "description": "Siverek Belediyesi için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "锡韦雷克市政府",
+          "description": "锡韦雷克市政府的参考配置。"
+        }
+      },
+      "country": "tr"
+    }
+  ],
+  "defaultCountry": "tr",
+  "countries": [
+    {
+      "id": "tr",
+      "nativeName": "Türkiye",
+      "names": {
+        "en": "Türkiye",
+        "tr": "Türkiye",
+        "de": "Türkei",
+        "ar": "تركيا",
+        "ku": "Tirkiye",
+        "es": "Turquía",
+        "zh-CN": "土耳其",
+        "ja": "トルコ"
+      }
+    },
+    {
+      "id": "de",
+      "nativeName": "Deutschland",
+      "names": {
+        "en": "Germany",
+        "tr": "Almanya",
+        "de": "Deutschland",
+        "ar": "ألمانيا",
+        "ku": "Almanya",
+        "es": "Alemania",
+        "zh-CN": "德国",
+        "ja": "ドイツ"
+      }
+    }
+  ]
+}

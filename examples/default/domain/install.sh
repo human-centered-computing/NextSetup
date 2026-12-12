@@ -14,9 +14,10 @@ shift
 project=${NEXTLIFE_SETUP_PROJECT:-hc-nextlife-domain}
 case "$project" in
   hc-nextlife|hc-nextlife-domain|test-nextlife-setup) ;;
+  test-nextlife-session-*) [[ "$project" =~ ^test-nextlife-session-[0-9a-f]{12}$ ]] || exit 2 ;;
   *) echo "Unsupported NextLife Compose project name." >&2; exit 2 ;;
 esac
-if [[ "$project" == test-nextlife-setup ]]; then
+if [[ "$project" == test-nextlife-* ]]; then
   if [[ ( -e "$state" || -L "$state" ) && ! -f "$state/test-nextlife.bundle" ]]; then
     echo "Test mode refuses existing state not created by test-nextlife-setup." >&2
     exit 1
@@ -48,7 +49,7 @@ curl_https() {
   fi
 }
 unset NEXTLIFE_DOMAIN NEXTLIFE_LISTEN_IP NEXTLIFE_STATE_ID NEXTLIFE_DB_PASSWORD
-unset NEXTLIFE_ADMIN_PASSWORD NEXTLIFE_VIEWER_PASSWORD
+unset NEXTLIFE_ADMIN_PASSWORD NEXTLIFE_VIEWER_PASSWORD NEXTLIFE_ROLE_SERVICE_SECRET NEXTLIFE_LOG_INGEST_KEY NEXTLIFE_LOG_DB_PASSWORD
 arch=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
 case "$arch" in linux/amd64|linux/x86_64) ;; *) echo "Requires a linux/amd64 Docker server." >&2; exit 1;; esac
 docker compose version >/dev/null
@@ -58,7 +59,13 @@ domain=$(sed -n 's/^NEXTLIFE_DOMAIN=//p' "$config")
 bind=$(sed -n 's/^NEXTLIFE_LISTEN_IP=//p' "$config")
 [[ "$state_id" =~ ^[0-9a-f]{32}$ ]] || { echo "Invalid private Compose bundle." >&2; exit 1; }
 [[ "$domain" =~ ^[a-z0-9.-]+$ && "$bind" =~ ^[0-9.]+$ ]] || { echo "Invalid generated host settings." >&2; exit 1; }
-if [[ "$project" == test-nextlife-setup && ( "$bind" != 127.0.0.1 || "$domain" != *.test ) ]]; then
+guided_local=false
+if [[ ${NEXTSETUP_GUIDED_LOCAL:-0} == 1 && "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 &&
+      -f "$state/compose.stage1.yaml" && -f "$state/guided-local-domain" &&
+      "$domain" == "$(cat "$state/guided-local-domain")" ]]; then
+  guided_local=true
+fi
+if [[ "$project" == test-nextlife-* && ( "$bind" != 127.0.0.1 || ( "$domain" != *.test && "$guided_local" != true ) ) ]]; then
   echo "Test mode requires 127.0.0.1 and a reserved .test domain." >&2
   exit 2
 fi
@@ -126,21 +133,49 @@ while IFS= read -r network; do
   fi
 done <<<"$networks"
 compose=(docker compose -p "$project" --env-file "$config" -f "$state/compose.yaml")
+if [[ -f "$state/compose.stage1.yaml" ]]; then
+  [[ "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 && ( "$domain" == *.test || "$guided_local" == true ) ]] || exit 2
+  compose+=(-f "$state/compose.stage1.yaml")
+fi
 if [[ -f "$override" ]]; then compose+=(-f "$override"); fi
 "${compose[@]}" config --quiet
-"${compose[@]}" pull
+progress() {
+  if [[ ${NEXTSETUP_PROGRESS:-0} == 1 && "$project" == test-nextlife-session-* ]]; then
+    printf 'NEXTSETUP_PROGRESS %s
+' "$1"
+  fi
+}
+progress pull
+if [[ ${NEXTSETUP_PROGRESS:-0} == 1 && "$project" == test-nextlife-session-* ]]; then
+  "${compose[@]}" pull --policy missing
+else
+  "${compose[@]}" pull
+fi
+progress start
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 150
+progress verify
 if [[ "$bind" == "0.0.0.0" ]]; then bind=127.0.0.1; fi
 portal="nextlife.$domain"
 identity="nextid.$domain"
 issuer="https://$identity/realms/nextlife-local"
 
+portal_reported=false
+identity_reported=false
 for ((attempt=0;attempt<30;attempt++)); do
-  if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$portal:443:$bind" "https://$portal/health" 2>/dev/null | grep -qx ok &&
-     curl_https -fsS --noproxy '*' --max-time 4 --resolve "$identity:443:$bind" "$issuer/.well-known/openid-configuration" 2>/dev/null |
+  portal_ok=false
+  identity_ok=false
+  if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$portal:443:$bind" "https://$portal/health" 2>/dev/null | grep -qx ok; then
+    portal_ok=true
+    if [[ "$portal_reported" == false ]]; then progress "https passed"; portal_reported=true; fi
+  fi
+  if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$identity:443:$bind" "$issuer/.well-known/openid-configuration" 2>/dev/null |
          python3 -c 'import json,sys
 try: sys.exit(json.load(sys.stdin).get("issuer") != sys.argv[1])
 except (ValueError, AttributeError): sys.exit(1)' "$issuer"; then
+    identity_ok=true
+    if [[ "$identity_reported" == false ]]; then progress "identity passed"; identity_reported=true; fi
+  fi
+  if [[ "$portal_ok" == true && "$identity_ok" == true ]]; then
     printf '%s\n' "HTTPS portal and NextID issuer verified locally: https://$portal"
     printf '%s\n' "Next: verify browser sign-in and sign-out; DNS is not verified by this check."
     exit 0

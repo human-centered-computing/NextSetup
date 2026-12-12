@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/local-bootstrap-preview]
   pull_request:
-    paths: [bootstrap/**, .github/workflows/bootstrap-test.yml]
+    paths: [bootstrap/**, scripts/**, examples/default/domain/**, examples/institution/**, .github/workflows/bootstrap-test.yml]
 permissions:
   contents: read
 jobs:
@@ -12,12 +12,23 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify setup entry, certificate rules and profile resolution
+        run: |
+          bash -n scripts/setup.sh examples/default/domain/install.sh
+          node --check bootstrap/session.js
+          python3 -m unittest discover -s scripts
+          python3 -m unittest discover -s examples/default/domain
+          python3 -m unittest discover -s examples/institution
+      - name: Verify the paired host controller without Docker access
+        run: |
+          python3 -m unittest discover -s bootstrap -p 'test_session.py' -v
+          python3 -m unittest discover -s bootstrap -p 'test_handoff.py' -v
       - name: Verify the resolved project and run the isolated preview
         run: |
           docker compose -f bootstrap/compose.yaml config --format json | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["name"]=="test-nextsetup-bootstrap" and set(x["services"])=={"setup"}; s=x["services"]["setup"]; assert s["read_only"] and s["ports"][0]["host_ip"]=="127.0.0.1"; assert "volumes" not in s and not s.get("privileged") and s["user"]=="65534:65534"'
           docker compose -f bootstrap/compose.yaml up -d --no-build
           docker compose -f bootstrap/compose.yaml images --quiet | xargs -n1 docker image inspect --format '{{json .RepoDigests}}' | tee /tmp/nextsetup-digest.txt
-          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:18620/ | grep -q 'Kurulum planını göster'
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:18620/ | grep -q 'Kullanıcı adı ve parola belirle'
           python3 - <<'PY'
           import json, urllib.request, urllib.error
           base = "http://127.0.0.1:18620"
@@ -32,6 +43,19 @@ jobs:
           for profile, domain in (("default","muratdelen.com"),("harran","harran.edu.tr"),("sanliurfa","sanliurfa.bel.tr")):
               p=plan({"profile":profile})
               assert p["domain"]==domain and p["startsServices"] is False
+              assert p["deploymentReady"] is False and p["stages"]["optional"] == []
+              minimum = "nextlife nextid nextrole nextlog".split()
+              following = ("nextsupport nextorg nextvoice nextproject nextresult nextdeveloper "
+                           "nextai nextshield nexthuman nextnotify nextcontribution nextledger").split()
+              assert [m["id"] for m in p["stages"]["minimum"]] == (minimum if profile != "sanliurfa" else [])
+              assert [m["id"] for m in p["stages"]["remainingDefaults"]] == (following if profile != "sanliurfa" else [])
+              assert all(m["selected"] is True for m in p["stages"]["minimum"])
+              assert all(m["selected"] is False for m in p["stages"]["remainingDefaults"])
+              assert [x["id"] for x in p["stages"]["requiredComponents"]] == (["nextdesign","gateway","postgresql","nextmonitor"] if profile != "sanliurfa" else [])
+              if profile != "sanliurfa":
+                  assert p["stages"]["continuation"] == {"module":"nextmonitor","route":"/nextmonitor","stages":[2,3],"ready":False}
+              else:
+                  assert p["stages"]["continuation"] is None
           assert plan({"profile":"default","domain":"example.test"})["domain"]=="example.test"
           plan({"profile":"default","domain":"https://not-an-input.test"},expected=400)
           plan({"profile":"harran","domain":"override.test"},expected=400)
