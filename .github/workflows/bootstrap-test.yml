@@ -17,7 +17,7 @@ jobs:
           docker compose -f bootstrap/compose.yaml config --format json | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["name"]=="test-nextsetup-bootstrap" and set(x["services"])=={"setup"}; s=x["services"]["setup"]; assert s["read_only"] and s["ports"][0]["host_ip"]=="127.0.0.1"; assert "volumes" not in s and not s.get("privileged") and s["user"]=="65534:65534"'
           docker compose -f bootstrap/compose.yaml up -d --no-build
           docker compose -f bootstrap/compose.yaml images --quiet | xargs -n1 docker image inspect --format '{{json .RepoDigests}}' | tee /tmp/nextsetup-digest.txt
-          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:18620/ | grep -q 'Kurulum planını göster'
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:18620/ | grep -q 'Kurulum planını göster'
           python3 - <<'PY'
           import json, urllib.request, urllib.error
           base = "http://127.0.0.1:18620"
@@ -41,7 +41,9 @@ jobs:
           test "$(docker compose -f bootstrap/compose.yaml ps --services --status running)" = setup
       - name: Stop only the ephemeral runner's setup project
         if: always()
-        run: docker compose -f bootstrap/compose.yaml down
+        run: |
+          docker compose -f bootstrap/compose.yaml logs --no-color
+          docker compose -f bootstrap/compose.yaml down
       - name: Save observed manifest digest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
