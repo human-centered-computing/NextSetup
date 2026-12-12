@@ -12,7 +12,7 @@ unset DOCKER_HOST DOCKER_CONTEXT
 context=$(docker context show)
 endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}' "$context")
 [[ "$endpoint" == unix:///* && -S "${endpoint#unix://}" ]] || { echo 'Use local Docker only.' >&2; exit 2; }
-docker --context "$context" compose -f "$here/public-landing.compose.yaml" -p test-nextsetup-public-landing up -d --no-build --wait --wait-timeout 60
+docker --context "$context" compose -f "$here/public-landing.compose.yaml" -p test-nextsetup-public-landing up -d --no-build --pull missing --wait --wait-timeout 60
 curl -fsS --noproxy '*' --resolve "$host:18624:127.0.0.1" "http://$host:18624/" | grep -qi NextLife
 for route in home api/health; do
   code=$(curl -sS --noproxy '*' --resolve "$host:18624:127.0.0.1" -o /dev/null -w '%{http_code}' "http://$host:18624/$route")

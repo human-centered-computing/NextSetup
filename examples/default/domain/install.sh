@@ -140,7 +140,11 @@ progress() {
   fi
 }
 progress pull
-"${compose[@]}" pull
+if [[ ${NEXTSETUP_PROGRESS:-0} == 1 && "$project" == test-nextlife-session-* ]]; then
+  "${compose[@]}" pull --policy missing
+else
+  "${compose[@]}" pull
+fi
 progress start
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 150
 progress verify
