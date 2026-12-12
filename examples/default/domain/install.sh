@@ -133,19 +133,39 @@ if [[ -f "$state/compose.stage1.yaml" ]]; then
 fi
 if [[ -f "$override" ]]; then compose+=(-f "$override"); fi
 "${compose[@]}" config --quiet
+progress() {
+  if [[ ${NEXTSETUP_PROGRESS:-0} == 1 && "$project" == test-nextlife-session-* ]]; then
+    printf 'NEXTSETUP_PROGRESS %s
+' "$1"
+  fi
+}
+progress pull
 "${compose[@]}" pull
+progress start
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 150
+progress verify
 if [[ "$bind" == "0.0.0.0" ]]; then bind=127.0.0.1; fi
 portal="nextlife.$domain"
 identity="nextid.$domain"
 issuer="https://$identity/realms/nextlife-local"
 
+portal_reported=false
+identity_reported=false
 for ((attempt=0;attempt<30;attempt++)); do
-  if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$portal:443:$bind" "https://$portal/health" 2>/dev/null | grep -qx ok &&
-     curl_https -fsS --noproxy '*' --max-time 4 --resolve "$identity:443:$bind" "$issuer/.well-known/openid-configuration" 2>/dev/null |
+  portal_ok=false
+  identity_ok=false
+  if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$portal:443:$bind" "https://$portal/health" 2>/dev/null | grep -qx ok; then
+    portal_ok=true
+    if [[ "$portal_reported" == false ]]; then progress "https passed"; portal_reported=true; fi
+  fi
+  if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$identity:443:$bind" "$issuer/.well-known/openid-configuration" 2>/dev/null |
          python3 -c 'import json,sys
 try: sys.exit(json.load(sys.stdin).get("issuer") != sys.argv[1])
 except (ValueError, AttributeError): sys.exit(1)' "$issuer"; then
+    identity_ok=true
+    if [[ "$identity_reported" == false ]]; then progress "identity passed"; identity_reported=true; fi
+  fi
+  if [[ "$portal_ok" == true && "$identity_ok" == true ]]; then
     printf '%s\n' "HTTPS portal and NextID issuer verified locally: https://$portal"
     printf '%s\n' "Next: verify browser sign-in and sign-out; DNS is not verified by this check."
     exit 0

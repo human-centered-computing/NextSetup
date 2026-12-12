@@ -102,11 +102,12 @@ function translate(){
   if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
   showPasswordTools();
+  renderProgress();
   el("preview-address-note").textContent=(previewAddressNotes[lang]||previewAddressNotes.en)+" nextlife."+chosenDomain();
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
-  el("heading").textContent=(currentStep===4?"":(currentStep+1)+". ")+words[11+currentStep];
+  el("heading").textContent=(currentStep===4?"":(currentStep+1)+". ")+(currentStep===3&&coreProgress&&!coreProgress.complete?(progressText[lang]||progressText.en)[5]:currentStep===2&&coreProgress?(progressText[lang]||progressText.en)[0]:words[11+currentStep]);
 }
 el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();};
 function step(number){currentStep=number;translate();}
@@ -231,11 +232,67 @@ el("account").onsubmit=async(event)=>{
     notice(1);
   }
 };
+const progressText={
+  en:["Required modules","NextSetup downloads the images, starts the services and checks the local connection. No action is needed while this runs.","Preparing","Downloading from GitHub and Docker Hub","Starting Docker services","Running local checks","Waiting","Downloading","Downloaded","Starting","Ready","Error","Checking","Passed","Local checks","NextLife HTTPS","NextID sign-in endpoint","Browser sign-in and DNS are not tested here.","Installation paused before completion."],
+  tr:["Zorunlu modüller","NextSetup imajları indirir, servisleri başlatır ve yerel bağlantıyı doğrular. Bu sırada bir işlem yapmanız gerekmez.","Hazırlanıyor","GitHub ve Docker Hub’dan indiriliyor","Docker servisleri başlatılıyor","Yerel testler yapılıyor","Bekliyor","İndiriliyor","İndirildi","Başlatılıyor","Hazır","Hata","Kontrol ediliyor","Geçti","Yerel doğrulamalar","NextLife HTTPS","NextID giriş adresi","Tarayıcıdan oturum açma ve DNS bu adımda sınanmaz.","Kurulum tamamlanmadan durdu."],
+  de:["Erforderliche Module","NextSetup lädt Images, startet Dienste und prüft die lokale Verbindung.","Vorbereitung","Download von GitHub und Docker Hub","Docker-Dienste werden gestartet","Lokale Prüfungen laufen","Wartet","Wird geladen","Heruntergeladen","Startet","Bereit","Fehler","Wird geprüft","Bestanden","Lokale Prüfungen","NextLife HTTPS","NextID-Anmeldeadresse","Browser-Anmeldung und DNS werden hier nicht geprüft.","Installation vor Abschluss gestoppt."],
+  ar:["الوحدات المطلوبة","ينزّل NextSetup الصور ويشغّل الخدمات ويتحقق من الاتصال المحلي.","جارٍ التحضير","تنزيل من GitHub وDocker Hub","تشغيل خدمات Docker","إجراء الفحوص المحلية","في الانتظار","جارٍ التنزيل","تم التنزيل","جارٍ التشغيل","جاهز","خطأ","جارٍ التحقق","نجح","الفحوص المحلية","NextLife HTTPS","عنوان تسجيل الدخول في NextID","لا يتم هنا اختبار تسجيل الدخول عبر المتصفح أو DNS.","توقف التثبيت قبل اكتماله."],
+  ku:["Modulên pêwîst","NextSetup wêneyan dadixe, xizmetan dide destpêkirin û girêdana herêmî kontrol dike.","Amadekirin","Daxistin ji GitHub û Docker Hub","Xizmetên Docker dest pê dikin","Kontrolên herêmî tên kirin","Li bendê","Tê daxistin","Hat daxistin","Dest pê dike","Amade","Çewtî","Tê kontrolkirin","Derbas bû","Kontrolên herêmî","NextLife HTTPS","Navnîşana têketina NextID","Têketina gerokê û DNS li vir nayên ceribandin.","Sazkirin berî temambûnê rawestiya."],
+  es:["Módulos requeridos","NextSetup descarga las imágenes, inicia los servicios y verifica la conexión local.","Preparando","Descargando de GitHub y Docker Hub","Iniciando servicios Docker","Ejecutando comprobaciones locales","En espera","Descargando","Descargado","Iniciando","Listo","Error","Comprobando","Correcto","Comprobaciones locales","NextLife HTTPS","Dirección de inicio de sesión de NextID","El inicio de sesión en el navegador y el DNS no se comprueban aquí.","La instalación se detuvo antes de completarse."],
+  "zh-CN":["必需模块","NextSetup 会下载镜像、启动服务并检查本地连接。","正在准备","正在从 GitHub 和 Docker Hub 下载","正在启动 Docker 服务","正在进行本地检查","等待中","正在下载","已下载","正在启动","已就绪","错误","正在检查","已通过","本地检查","NextLife HTTPS","NextID 登录地址","此步骤不测试浏览器登录或 DNS。","安装未完成，已停止。"],
+  ja:["必須モジュール","NextSetup がイメージを取得してサービスを起動し、ローカル接続を確認します。","準備中","GitHub と Docker Hub から取得中","Docker サービスを起動中","ローカル確認を実行中","待機中","取得中","取得済み","起動中","準備完了","エラー","確認中","合格","ローカル確認","NextLife HTTPS","NextID ログイン先","ブラウザーでのログインと DNS はここでは確認しません。","インストールが完了前に停止しました。"]
+};
+const moduleInfo={
+  gateway:["NextLife Gateway · NextDesign","GitHub (GHCR)"],
+  nextid:["NextID","GitHub (GHCR)"],nextrole:["NextRole","GitHub (GHCR)"],nextlog:["NextLog","GitHub (GHCR)"],
+  postgres:["PostgreSQL · NextID","Docker Hub"],"audit-database":["PostgreSQL · NextLog","Docker Hub"]
+};
+const progressStates={waiting:6,downloading:7,downloaded:8,starting:9,ready:10,failed:11,checking:12,passed:13};
+let coreProgress=null, previousProgressRender="";
+function renderProgress(){
+  if(!coreProgress)return;
+  const snapshot=JSON.stringify([language(),coreProgress]);
+  if(snapshot===previousProgressRender)return;
+  previousProgressRender=snapshot;
+  const words=progressText[language()]||progressText.en;
+  const rows=(list, items)=>{
+    list.replaceChildren(...items.map(([name,source,state])=>{
+      if(!Object.hasOwn(progressStates,state))state="waiting";
+      const li=document.createElement("li"), title=document.createElement("span"), badge=document.createElement("span");
+      title.textContent=name;
+      if(source){const small=document.createElement("small");small.textContent=source;title.append(small);}
+      badge.className="progress-badge";badge.dataset.state=state;badge.textContent=words[progressStates[state]];
+      li.append(title,badge);return li;
+    }));
+  };
+  el("install-progress").hidden=false;
+  el("progress-title").textContent=words[0];
+  el("progress-intro").textContent=words[1];
+  const phase=coreProgress.interrupted?words[18]:
+    coreProgress.complete?guidedLocales[language()][14]:
+    words[({preparing:2,downloading:3,starting:4,verifying:5})[coreProgress.phase]||2];
+  if(el("progress-phase").textContent!==phase)el("progress-phase").textContent=phase;
+  rows(el("module-progress"),Object.entries(moduleInfo).map(([key,[name,source]])=>[name,source,coreProgress.services[key]]));
+  el("checks-progress").hidden=coreProgress.phase!=="verifying";
+  el("checks-title").textContent=words[14];
+  el("checks-note").textContent=words[17];
+  rows(el("checks-list"),["https","identity"].map((key,index)=>[words[15+index],null,coreProgress.checks[key]]));
+}
 async function poll() {
   try{
-    const {state}=await json("/api/status");
+    const {state,progress}=await json("/api/status");
+    if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
+      coreProgress={...progress,complete:state==="core_verified"};
+      if(progress.phase==="verifying" && state==="starting_core"){
+        currentStep=3;el("heading").textContent="4. "+(progressText[language()]||progressText.en)[5];
+      }
+      if(currentStep===2)el("heading").textContent="3. "+(progressText[language()]||progressText.en)[0];
+      renderProgress();
+    }
     if (state==="starting_landing" || state==="starting_core") {
-      notice(state==="starting_landing"?2:3);
+      if(state==="starting_landing")notice(2);
+      else if(!progress)notice(3);
+      else {currentNotice=null;el("status").textContent="";}
       setTimeout(poll,900);
     }else if(state==="awaiting_landing_confirmation"){
       el("approval").hidden=false;finishLandingTab(true);notice(4);

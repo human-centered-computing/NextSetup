@@ -13,6 +13,7 @@ from urllib.parse import urlsplit, parse_qs
 
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
+from install_progress import InstallProgress
 from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
@@ -47,7 +48,8 @@ class GuidedHandler(Handler):
                 self.respond(200, catalog)
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
-                self.respond(200, {"state": self.server.gate.state()})
+                state = self.server.gate.state()
+                self.respond(200, {"state": state, "progress": self.server.progress.snapshot(state)})
             elif self.server.report.is_file():
                 self.respond(200, self.server.report.read_bytes())
             else:
@@ -138,9 +140,11 @@ def main():
                     available_pilot_network(env), project, True, operator)
             command(["bash", "scripts/setup.sh", "--profile", "default", "--non-interactive", "--domain",
                      "example.test", "--test", "--test-project", project, "--state", str(state),
-                     "--ca-file", str(cert)], env, stdout=log, stderr=log, timeout=600)
+                     "--ca-file", str(cert)], {**env, "COMPOSE_PROGRESS":"plain", "NEXTSETUP_PROGRESS":"1"},
+                    stdout=log, stderr=log, timeout=600)
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
+        server.progress = InstallProgress(directory / "core.log", project)
         server.catalog_file = args.test_catalog or ROOT / "bootstrap" / "catalog.json"
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)

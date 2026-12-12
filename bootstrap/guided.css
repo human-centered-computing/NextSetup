@@ -2,3 +2,14 @@
 #profile-options{border:0;padding:0;margin:0 0 14px}#profile-options legend{font-weight:700;margin-bottom:7px}.profile-option{display:flex;gap:10px;align-items:flex-start;border:1px solid #c9ddd6;border-radius:9px;padding:10px;margin:7px 0;background:#fff}.profile-option input[type=radio]{width:auto;display:inline-block;margin:5px 0 0;padding:0}.profile-option small{display:block;color:#496660;font-weight:400}.profile-option:has(input:checked){border-color:#077565;background:#e1f4ed}.profile-option:has(input:disabled){background:#f3f6f5}
 
 .password-actions{display:flex;flex-wrap:wrap;gap:6px}.password-actions button{color:#075c4d;background:white}#password-feedback:empty{display:none}#password-feedback{margin:4px 0;font-size:.94rem}
+
+#install-progress{margin-block:14px}
+#progress-phase{font-weight:700}
+#module-progress,#checks-list{padding:0;list-style:none}
+#install-progress li{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #c9ddd6;border-radius:9px;padding:8px 12px;margin-block:6px;background:#fff}
+#install-progress small{display:block;color:#496660}
+.progress-badge{flex-shrink:0;font-size:.85rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#e4ece9;color:#233c34}
+.progress-badge[data-state="waiting"]{background:#fce7ea;color:#842139}
+.progress-badge[data-state="downloading"],.progress-badge[data-state="downloaded"],.progress-badge[data-state="checking"],.progress-badge[data-state="starting"]{background:#fff0bc;color:#684a04}
+.progress-badge[data-state="ready"],.progress-badge[data-state="passed"]{background:#d7f5df;color:#18532d}
+.progress-badge[data-state="failed"]{background:#8e2637;color:#fff}
