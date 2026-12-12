@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/guided.js" defer></script>
+<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/setup-summary.js" defer></script><script src="/guided.js" defer></script>
 <main>
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
 <p id="steps-left"></p><h1 id="heading">Installation profile</h1>
@@ -9,10 +9,23 @@
 <p><strong id="setup-self-title">Continue on my own</strong></p>
 <p id="setup-self-help">Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.</p>
 <p><a id="setup-ai-link" href="https://github.com/human-centered-computing/nexthumanai/tree/main/Modules/NextSetup" target="_blank" rel="noopener noreferrer">Continue with NextHumanAI ↗</a></p>
-<p id="setup-ai-help">Give the public module link to your AI. It asks only for missing setup choices. Do not share the private setup link or your password.</p>
-<p><button id="setup-ai-copy" type="button">Copy the public link for my AI</button> <span id="setup-ai-status" role="status"></span></p>
-<input id="setup-ai-url" aria-label="Public NextHumanAI link" readonly hidden>
+<p id="setup-ai-help">Paste the public NextHumanAI command into your AI. It asks only for missing setup choices. Do not share the private setup link or your password.</p>
+<p><button id="setup-ai-copy" type="button">Copy the NextHumanAI command</button> <span id="setup-ai-status" role="status"></span></p>
+<textarea id="setup-ai-url" aria-label="Public NextHumanAI command" readonly hidden></textarea>
 </section>
+<fieldset id="setup-target">
+<legend id="target-title">Where should NextLife run?</legend>
+<label class="profile-option"><input type="radio" name="setup-target" value="local" checked><span id="target-local-title">Install on my computer</span></label>
+<label class="profile-option"><input type="radio" name="setup-target" value="remote"><span id="target-remote-title">Install on a remote server</span></label>
+</fieldset>
+<section id="remote-setup" hidden aria-labelledby="target-remote-heading">
+<h2 id="target-remote-heading">Remote server preparation</h2>
+<p id="target-remote-scope">Remote installation is not available in this release. Nothing will run on your computer or a server from this option.</p>
+<ul><li id="target-remote-access">Verify that you are authorized to use the server and have SSH access.</li>
+<li id="target-remote-docker">Confirm the operating system and Docker Compose availability on the server.</li>
+<li id="target-remote-network">Plan DNS, HTTPS, firewalls and backups before allowing traffic.</li></ul>
+</section>
+<div id="local-setup">
 <fieldset id="profile-options">
 <legend id="profile-legend">Choose a profile</legend>
 <label class="profile-option"><input type="radio" name="install-profile" value="default" checked><span>NextLife Default<small>muratdelen.com</small></span></label>
@@ -27,6 +40,7 @@
 </fieldset>
 <p id="intro">Tanıtım sayfası ilk olarak yerelde çalışır. Daha sonra zorunlu modülleri ayrı onayla kurarsınız. Bu pilot sabit test adreslerini kullanır; DNS veya kurum ayarlarını değiştirmez.</p>
 <button id="next" disabled>Kullanıcı adı ve parola belirle</button>
+</div>
 </section>
 <section id="institution-review" hidden>
 <h2 id="institution-title">Institution profile</h2>
@@ -77,4 +91,11 @@
 </section>
 <section id="errors" hidden><h2>Error Reports</h2><pre id="report"></pre></section>
 <p id="status" aria-live="polite"></p>
+<section aria-labelledby="handoff-title">
+<h2 id="handoff-title">Next actions</h2>
+<p id="handoff-help">Build a summary you can share with your AI. It excludes passwords, private links and raw logs.</p>
+<button id="handoff-copy" type="button">Show and copy next actions</button>
+<p id="handoff-status" role="status"></p>
+<textarea id="handoff-output" aria-labelledby="handoff-title" readonly hidden></textarea>
+</section>
 </main></html>

@@ -12,6 +12,37 @@ if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
 let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
 let countries = [], selectedCountry = null, selectedInstitution = null;
+const targetLabels={
+en:["Where should NextLife run?","Install on my computer","Install on a remote server","Remote server preparation","This release cannot install on a remote server. Nothing will start when you choose this option.","Verify that you are authorized to use the server and have SSH access.","Confirm the operating system and Docker Compose on the server.","Plan DNS, HTTPS, firewall rules and backups before allowing traffic."],
+tr:["NextLife nerede çalışsın?","Kendi bilgisayarımda kur","Uzak sunucuda kur","Uzak sunucu hazırlığı","Bu sürüm uzak sunucu kurulumu yapamaz. Bu seçeneği işaretlemek hiçbir işlem başlatmaz.","Sunucuyu kullanmaya yetkili olduğunuzu ve SSH erişiminizi doğrulayın.","Sunucunun işletim sistemini ve Docker Compose’un hazır olduğunu kontrol edin.","Trafiğe açmadan önce DNS, HTTPS, güvenlik duvarı ve yedeklemeyi planlayın."],
+de:["Wo soll NextLife laufen?","Auf meinem Computer installieren","Auf einem entfernten Server installieren","Server vorbereiten","Diese Version kann nicht auf einem entfernten Server installieren. Die Auswahl startet nichts.","Berechtigung und SSH-Zugang zum Server prüfen.","Betriebssystem und Docker Compose auf dem Server prüfen.","DNS, HTTPS, Firewall und Backups vor Freigabe planen."],
+ar:["أين يجب تشغيل NextLife؟","التثبيت على حاسوبي","التثبيت على خادم بعيد","إعداد الخادم البعيد","لا يدعم هذا الإصدار التثبيت على خادم بعيد. لن يؤدي الاختيار إلى تشغيل أي شيء.","تحقق من صلاحية استخدام الخادم والوصول عبر SSH.","تحقق من نظام التشغيل وتوفر Docker Compose على الخادم.","خطط لإعداد DNS وHTTPS والجدار الناري والنسخ الاحتياطي قبل فتح الخدمة."],
+ku:["NextLife li ku bixebite?","Li ser komputera xwe saz bike","Li ser servereke dûr saz bike","Amadekirina servera dûr","Ev guherto li servera dûr saz nake. Hilbijartin tiştek dest pê nake.","Destûra serverê û gihîştina SSH kontrol bike.","Pergala xebitandinê û Docker Compose li serverê kontrol bike.","Berî vekirina xizmetê DNS, HTTPS, dîwarê ewlehiyê û paşêkirinê plan bike."],
+es:["¿Dónde debe ejecutarse NextLife?","Instalar en mi equipo","Instalar en un servidor remoto","Preparar el servidor remoto","Esta versión no instala en servidores remotos. Al elegir esta opción no se inicia nada.","Compruebe la autorización y el acceso SSH al servidor.","Compruebe el sistema operativo y Docker Compose en el servidor.","Planifique DNS, HTTPS, cortafuegos y copias de seguridad antes de abrir el servicio."],
+"zh-CN":["应在哪里运行 NextLife？","在我的电脑上安装","在远程服务器上安装","准备远程服务器","此版本不支持在远程服务器上安装。选择此选项不会启动任何操作。","确认有权使用服务器并具备 SSH 访问权限。","确认服务器操作系统和 Docker Compose 已就绪。","开放服务前规划 DNS、HTTPS、防火墙规则和备份。"],
+ja:["NextLife をどこで実行しますか？","自分のコンピューターにインストール","リモートサーバーにインストール","リモートサーバーの準備","このバージョンはリモートインストールに対応していません。選択しても何も起動しません。","サーバーの利用権限と SSH アクセスを確認してください。","サーバーの OS と Docker Compose を確認してください。","公開する前に DNS、HTTPS、ファイアウォール、バックアップを計画してください。"]
+};
+const installTarget=()=>document.querySelector("input[name=setup-target]:checked")?.value;
+const handoffLabels={
+ en:["Next actions","Build a summary you can share with your AI. It excludes passwords, private links and raw logs.","Show and copy next actions","Summary copied.","Copy the selected summary."],
+ tr:["Sıradaki işler","Yapay zekânıza verebileceğiniz bir özet oluşturun. Parolalar, özel bağlantılar ve ham kayıtlar özete girmez.","Sıradaki işleri göster ve kopyala","Özet kopyalandı.","Seçili özeti kopyalayın."],
+ de:["Nächste Schritte","Zusammenfassung ohne Passwörter, private Links und Rohprotokolle.","Nächste Schritte anzeigen und kopieren","Zusammenfassung kopiert.","Markierte Zusammenfassung kopieren."],
+ ar:["الخطوات التالية","ملخص بلا كلمات مرور أو روابط خاصة أو سجلات خام.","اعرض الخطوات التالية وانسخها","تم نسخ الملخص.","انسخ الملخص المحدد."],
+ ku:["Gavên din","Kurteyek bê şîfre, girêdanên taybet û tomarên xav.","Gavên din nîşan bide û kopî bike","Kurte hat kopîkirin.","Kurteya hilbijartî kopî bike."],
+ es:["Próximos pasos","Un resumen sin contraseñas, enlaces privados ni registros sin procesar.","Mostrar y copiar próximos pasos","Resumen copiado.","Copie el resumen seleccionado."],
+ "zh-CN":["后续操作","生成不含密码、私有链接和原始日志的摘要。","显示并复制后续操作","已复制摘要。","请复制选中的摘要。"],
+ ja:["次の手順","パスワード、非公開リンク、生ログを含まない要約を作成します。","次の手順を表示してコピー","要約をコピーしました。","選択した要約をコピーしてください。"]
+};
+let lastInstallState="waiting", handoffCopyStatus=0;
+el("handoff-copy").onclick=async()=>{
+  const profile=pick()==="default"?"default":org()||reviewedDomain;
+  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview),null,2);
+  const output=el("handoff-output");
+  output.value=summary; output.hidden=false;
+  try{ await navigator.clipboard.writeText(summary); handoffCopyStatus=3; }
+  catch{ output.focus(); output.select(); handoffCopyStatus=4; }
+  translate();
+};
 const countryLabels={en:"Country",tr:"Ülke",de:"Land",ar:"البلد",ku:"Welat",es:"País","zh-CN":"国家",ja:"国"};
 const org = () => document.querySelector("input[name=institution]:checked")?.value;
 const language = () => el("language").value;
@@ -19,11 +50,15 @@ const orgWords = () => organizationLabels[language()] || organizationLabels.en;
 const normalize = text => text.toLocaleLowerCase("tr").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
 const actions = () => institutionActions[language()] || institutionActions.en;
 function syncProfile(){
+  const remote=installTarget()==="remote";
+  el("remote-setup").hidden=!remote;
+  el("local-setup").hidden=remote;
   const other=pick()==="organizations";
   el("organizations").hidden=!other;
   el("default-domain").hidden=other;
-  el("next").disabled=!paired || (other ? !org() : pick()!=="default");
+  el("next").disabled=remote || !paired || (other ? !org() : pick()!=="default");
   el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
+  refreshAICommand();
 }
 function renderCountries(defaultCountry){
   if(!countries.some(item=>item.id===selectedCountry))selectedCountry=defaultCountry;
@@ -58,8 +93,8 @@ function showReview(){
   el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
 }
 const setupGuidance = {
-  en:["How would you like to continue?","Continue on my own","Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.","Continue with NextHumanAI ↗","Give the public link to your AI. It asks for missing choices and requires your approval before making changes. Do not share the private setup link or your password."],
-  tr:["Nasıl devam etmek istersiniz?","Kendim devam et","Aşağıdan profilinizi seçin. NextSetup, bu bilgisayarda gereken değişiklikleri başlamadan önce açıklar. Siz onay vermeden modüller başlamaz.","NextHumanAI ile devam et ↗","Açık bağlantıyı kendi yapay zekânıza verin. Eksik tercihleri sorar ve değişiklik yapmadan önce onayınızı ister. Özel kurulum bağlantısını veya parolanızı paylaşmayın."],
+  en:["How would you like to continue?","Continue on my own","Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.","Continue with NextHumanAI ↗","Paste the public command into your AI. It asks for missing choices and requires your approval before making changes. Do not share the private setup link or your password."],
+  tr:["Nasıl devam etmek istersiniz?","Kendim devam et","Aşağıdan profilinizi seçin. NextSetup, bu bilgisayarda gereken değişiklikleri başlamadan önce açıklar. Siz onay vermeden modüller başlamaz.","NextHumanAI ile devam et ↗","Komutu kendi yapay zekânıza yapıştırın. Eksik tercihleri sorar ve değişiklik yapmadan önce onayınızı ister. Özel kurulum bağlantısını veya parolanızı paylaşmayın."],
   de:["Wie möchten Sie fortfahren?","Selbst fortfahren","Profil unten auswählen. NextSetup erklärt lokale Änderungen vorab. Module starten erst nach Ihrer Zustimmung.","Mit NextHumanAI fortfahren ↗","Die KI prüft dieselben Voraussetzungen und benötigt Ihre Zustimmung. Geben Sie weder den privaten Link noch Ihr Passwort weiter."],
   ar:["كيف تريد المتابعة؟","المتابعة بنفسي","اختر ملفًا أدناه. يشرح NextSetup التغييرات المحلية قبل البدء. لن تبدأ الوحدات دون موافقتك.","المتابعة باستخدام NextHumanAI ↗","يتحقق الذكاء الاصطناعي من المتطلبات نفسها ويطلب موافقتك. لا تشارك رابط الإعداد الخاص أو كلمة المرور."],
   ku:["Hûn dixwazin çawa bidomînin?","Ez bi xwe bidomînim","Li jêr profîlek hilbijêrin. NextSetup guherînên herêmî berî destpêkê rave dike. Modul bêyî pejirandina we dest pê nakin.","Bi NextHumanAI bidomînin ↗","AI heman şertan kontrol dike û pejirandina we dixwaze. Girêdana taybet an şîfreya xwe parve nekin."],
@@ -68,26 +103,42 @@ const setupGuidance = {
   ja:["どの方法で続行しますか？","自分で続ける","下からプロファイルを選んでください。NextSetup は開始前に本機で必要な変更を説明します。承認なしでモジュールは起動しません。","NextHumanAI で続行 ↗","AI は同じ要件を確認し、変更前に承認を求めます。非公開のセットアップリンクやパスワードを共有しないでください。"]
 };
 const aiCopyLabels = {
-  en:["Copy the public link for my AI","Public link copied. Paste it into your AI chat.","Copy the selected public link."],
-  tr:["Yapay zekâm için açık bağlantıyı kopyala","Açık bağlantı kopyalandı. Yapay zekâ sohbetinize yapıştırın.","Seçili açık bağlantıyı kopyalayın."],
-  de:["Öffentlichen Link für meine KI kopieren","Öffentlicher Link kopiert. Im KI-Chat einfügen.","Markierten öffentlichen Link kopieren."],
-  ar:["انسخ الرابط العام لمساعدك","تم نسخ الرابط العام. ألصقه في محادثة مساعدك.","انسخ الرابط العام المحدد."],
-  ku:["Girêdana giştî ji bo AI kopî bike","Girêdana giştî hat kopîkirin. Di axaftina AI de bizeliqîne.","Girêdana giştî ya hilbijartî kopî bike."],
-  es:["Copiar el enlace público para mi IA","Enlace público copiado. Péguelo en el chat de su IA.","Copie el enlace público seleccionado."],
-  "zh-CN":["复制公开链接给我的 AI","已复制公开链接。请粘贴到 AI 聊天中。","请复制选中的公开链接。"],
-  ja:["AI に渡す公開リンクをコピー","公開リンクをコピーしました。AI チャットに貼り付けてください。","選択された公開リンクをコピーしてください。"]
+  en:["Copy the NextHumanAI command","Command copied. Paste it into your AI chat.","Copy the selected command."],
+  tr:["NextHumanAI komutunu kopyala","Komut kopyalandı. Yapay zekâ sohbetinize yapıştırın.","Seçili komutu kopyalayın."],
+  de:["NextHumanAI-Befehl kopieren","Befehl kopiert. Im KI-Chat einfügen.","Markierten Befehl kopieren."],
+  ar:["انسخ أمر NextHumanAI","تم نسخ الأمر. ألصقه في محادثة مساعدك.","انسخ الأمر المحدد."],
+  ku:["Fermana NextHumanAI kopî bike","Ferman hat kopîkirin. Di axaftina AI de bizeliqîne.","Fermana hilbijartî kopî bike."],
+  es:["Copiar el comando de NextHumanAI","Comando copiado. Péguelo en el chat de su IA.","Copie el comando seleccionado."],
+  "zh-CN":["复制 NextHumanAI 命令","已复制命令。请粘贴到 AI 聊天中。","请复制选中的命令。"],
+  ja:["NextHumanAI コマンドをコピー","コマンドをコピーしました。AI チャットに貼り付けてください。","選択されたコマンドをコピーしてください。"]
 };
-let aiCopyState=0;
+let aiCopyState=0, currentAICommand="";
+function refreshAICommand(){
+  const other=pick()==="organizations";
+  const publicInstitution=other && institutions.find(row=>row.domain===org())?.domain;
+  const updated=buildAISetupCommand({target:installTarget(),language:language(),profile:other?"institution":"default",
+    country:other && countries.some(row=>row.id===selectedCountry)?selectedCountry:null,
+    publicInstitution,customDomainChosen:el("domain").value.trim().length>0});
+  if(updated!==currentAICommand) {
+    currentAICommand=updated;
+    const field=el("setup-ai-url");
+    if(!field.hidden)field.value=updated;
+    aiCopyState=0;
+    el("setup-ai-status").textContent="";
+  }
+}
+el("domain").addEventListener("input",refreshAICommand);
 el("setup-ai-copy").onclick=async()=>{
-  const href=el("setup-ai-link").href;
+  refreshAICommand();
+  const command=currentAICommand;
+  const field=el("setup-ai-url");
+  field.value=command; field.hidden=false;
   try{
-    await navigator.clipboard.writeText(href);
+    await navigator.clipboard.writeText(command);
     aiCopyState=1;
-    el("setup-ai-url").hidden=true;
   } catch {
     aiCopyState=2;
-    const field=el("setup-ai-url");
-    field.value=href; field.hidden=false; field.focus(); field.select();
+    field.focus(); field.select();
   }
   translate();
 };
@@ -149,6 +200,7 @@ async function loadCatalog(){
     if(request===catalogRequest){catalogState="failed";renderList();}
   }
 }
+el("setup-target").addEventListener("change",syncProfile);
 el("profile-options").addEventListener("change",event=>{
   if(event.target.name==="institution")selectedInstitution=event.target.value;
   syncProfile();
@@ -169,6 +221,10 @@ function notice(index){currentNotice=index;translate();}
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
   const help=setupGuidance[lang]||setupGuidance.en;
+  const handoff=handoffLabels[lang]||handoffLabels.en;
+  ["handoff-title","handoff-help","handoff-copy"].forEach((id,index)=>{el(id).textContent=handoff[index];});
+  el("handoff-status").textContent=handoffCopyStatus?handoff[handoffCopyStatus]:"";
+  ["target-title","target-local-title","target-remote-title","target-remote-heading","target-remote-scope","target-remote-access","target-remote-docker","target-remote-network"].forEach((id,index)=>{el(id).textContent=(targetLabels[lang]||targetLabels.en)[index];});
   ["setup-path-title","setup-self-title","setup-self-help","setup-ai-link","setup-ai-help"].forEach((id,index)=>{el(id).textContent=help[index];});
   el("setup-ai-copy").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
   el("setup-ai-status").textContent=aiCopyState?(aiCopyLabels[lang]||aiCopyLabels.en)[aiCopyState]:"";
@@ -216,7 +272,7 @@ const previewAddressNotes={
 const domainInput=el("domain");
 const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com";
 el("next").onclick=()=>{
-  if(!paired) return;
+  if(!paired || installTarget()!=="local") return;
   if(pick()==="organizations" && org()) {
     reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;checkInstitution(reviewedDomain);return;
   }
@@ -365,6 +421,7 @@ function renderProgress(){
 async function poll() {
   try{
     const {state,progress,review,canOpenPilot,pilotHost}=await json("/api/status");
+    lastInstallState=state;
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
       if(state==="starting_core"){
