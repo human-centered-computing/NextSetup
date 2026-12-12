@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css"><script src="./setup.js?v=c0e77c056886" defer></script></head>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=c0e77c056886" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın ve hedef makinenizde yalnızca NextSetup’ı başlatın. Profil seçimi açılan yerel ekranda yapılır.</p>
 <h2>1. Docker hazır mı?</h2>
 <fieldset><legend>Hedef makinenizin durumu</legend>
@@ -15,7 +15,10 @@
 <h2 id="bootstrap-title" tabindex="-1">2. NextSetup’ı başlatın</h2>
 <p>Komutu NextLife’ı kuracağınız makinenin terminalinde çalıştırın. Windows’ta Docker Desktop’a bağlı WSL terminalini kullanın. Yerel 18620 portu boş olmalı.</p>
 <pre id="command" tabindex="0"></pre><button id="copy" type="button">Komutu kopyala</button> <span id="copied" aria-live="polite"></span>
-<p>Ardından aynı makinede <a href="http://127.0.0.1:18620/">yerel NextSetup ekranını</a> açın ve profilinizi orada seçin. Uzak sunucuda çalıştırıyorsanız yerel erişim için SSH port yönlendirmesi kullanın; 18620 portunu internete açmayın.</p>
+<h2>3. NextSetup’ı açın</h2>
+<p>Terminal’de NextSetup konteyneri başladıysa aşağıdaki bağlantıya tıklayın. Profilinizi açılan yerel ekranda seçin.</p>
+<p><a class="open-local-setup" href="http://127.0.0.1:18620/" target="_blank" rel="noopener noreferrer">NextSetup’ı aç ↗</a></p>
+<p>Bu adres komutu çalıştırdığınız makinede açılır. Uzak sunucuda SSH port yönlendirmesi kullanın; 18620 portunu internete açmayın.</p>
 <p><strong>Bu sürüm yalnızca NextSetup’ı açar.</strong> Profil ve adres planı görüntülenir. Modülleri otomatik kurma henüz bağlı değil.</p>
 <p><a id="compose" href="#">Sabitlenmiş Compose dosyasını incele</a></p>
 </section>
