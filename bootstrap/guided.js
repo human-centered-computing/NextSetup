@@ -57,6 +57,39 @@ function showReview(){
   const row=institutions.find(item=>item.domain===reviewedDomain);
   el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
 }
+const readinessMessages = {
+  en: {
+    CHECKING: "Checking the private NextConfig release…",
+    REFERENCE_ONLY: "This institution is listed for reference only.",
+    NEXTCONFIG_UNAVAILABLE: "NextConfig could not be read. Check your GitHub sign-in and repository access.",
+    PACKAGE_MISSING: "NextConfig is accessible, but the Harran installation package is missing.",
+    PACKAGE_INVALID: "The Harran package could not be validated.",
+    PACKAGE_INCOMPLETE: "The Harran package does not list all mandatory images.",
+    RUNTIME_NOT_VERIFIED: "The image list is present, but the runnable Harran package is not yet verified."
+  },
+  tr: {
+    CHECKING: "Özel NextConfig kurulum paketi kontrol ediliyor…",
+    REFERENCE_ONLY: "Bu kurum yalnızca katalog örneği olarak listeleniyor.",
+    NEXTCONFIG_UNAVAILABLE: "NextConfig okunamadı. GitHub oturumunuzu ve depo erişiminizi kontrol edin.",
+    PACKAGE_MISSING: "NextConfig erişilebilir ama Harran kurulum paketi eksik.",
+    PACKAGE_INVALID: "Harran kurulum paketi doğrulanamadı.",
+    PACKAGE_INCOMPLETE: "Harran paketinde zorunlu imajların tamamı listelenmiyor.",
+    RUNTIME_NOT_VERIFIED: "İmaj listesi var, ancak çalışır Harran paketi henüz doğrulanmadı."
+  }
+};
+let readinessRequest=0;
+async function checkInstitution(profile){
+  const request=++readinessRequest;
+  const show = key => {
+    if(request===readinessRequest && profile===reviewedDomain) {
+      const messages=readinessMessages[language()] || readinessMessages.en;
+      el("institution-readiness").textContent=messages[key] || messages.PACKAGE_INVALID;
+    }
+  };
+  show("CHECKING");
+  try { show((await json("/api/institution-preflight?profile="+encodeURIComponent(profile))).readiness); }
+  catch { show("NEXTCONFIG_UNAVAILABLE"); }
+}
 async function loadCatalog(){
   const locale=language();
   if (!paired || (catalogLocale===locale && (catalogState==="loading" || catalogState==="ready"))) return;
@@ -135,7 +168,7 @@ const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com
 el("next").onclick=()=>{
   if(!paired) return;
   if(pick()==="organizations" && org()) {
-    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;return;
+    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;checkInstitution(reviewedDomain);return;
   }
   if(pick()!=="default") return;
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
@@ -144,7 +177,7 @@ el("next").onclick=()=>{
   el("chosen-domain").textContent="nextlife."+chosenDomain();
   el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
 };
-el("institution-back").onclick=()=>{el("institution-review").hidden=true;el("profile").hidden=false;};
+el("institution-back").onclick=()=>{readinessRequest++;el("institution-review").hidden=true;el("profile").hidden=false;};
 const passwordTools = {
   en:["Show password","Hide password","Copy password","Password copied to the clipboard.","Could not copy. Show the password and copy it manually."],
   tr:["Parolayı göster","Parolayı gizle","Parolayı kopyala","Parola panoya kopyalandı.","Kopyalanamadı. Parolayı gösterip elle kopyalayabilirsiniz."],
