@@ -93,6 +93,25 @@ class GuidedHandler(Handler):
         self.respond(status, {"state": self.server.gate.state()})
 
 
+def choose_pilot_network(subnets):
+    used = [ipaddress.ip_network(value, strict=False) for value in subnets if value]
+    for suffix in range(244, 256):
+        candidate = private_network(f"10.203.{suffix}.0/24")
+        if not any(candidate.overlaps(other) for other in used if other.version == 4):
+            return candidate
+    raise RuntimeError("No unused network remains in the local pilot address range.")
+
+def available_pilot_network(env):
+    ids = command(["docker", "network", "ls", "--quiet"], env, timeout=10,
+                  capture_output=True, text=True).stdout.split()
+    used = []
+    if ids:
+        raw = command(["docker", "network", "inspect", *ids], env, timeout=20,
+                      capture_output=True, text=True).stdout
+        used = [config.get("Subnet") for network in json.loads(raw)
+                for config in network.get("IPAM", {}).get("Config") or []]
+    return choose_pilot_network(used)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-catalog", type=Path, help="Private catalog fixture for an isolated local test")
@@ -116,7 +135,7 @@ def main():
                      "-addext", "subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
                     env, stdout=log, stderr=log, timeout=20)
             prepare(state, "example.test", cert, key, ipaddress.IPv4Address("127.0.0.1"),
-                    private_network("10.203.244.0/24"), project, True, operator)
+                    available_pilot_network(env), project, True, operator)
             command(["bash", "scripts/setup.sh", "--profile", "default", "--non-interactive", "--domain",
                      "example.test", "--test", "--test-project", project, "--state", str(state),
                      "--ca-file", str(cert)], env, stdout=log, stderr=log, timeout=600)
