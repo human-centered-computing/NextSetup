@@ -1,0 +1,52 @@
+name: Test loopback bootstrap
+on:
+  push:
+    branches: [feat/local-bootstrap-preview]
+  pull_request:
+    paths: [bootstrap/**, .github/workflows/bootstrap-test.yml]
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the resolved project and run the isolated preview
+        run: |
+          docker compose -f bootstrap/compose.yaml config --format json | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["name"]=="test-nextsetup-bootstrap" and set(x["services"])=={"setup"}; s=x["services"]["setup"]; assert s["read_only"] and s["ports"][0]["host_ip"]=="127.0.0.1"; assert "volumes" not in s and not s.get("privileged") and s["user"]=="65534:65534"'
+          docker compose -f bootstrap/compose.yaml up -d --no-build
+          docker compose -f bootstrap/compose.yaml images --quiet | xargs -n1 docker image inspect --format '{{json .RepoDigests}}' | tee /tmp/nextsetup-digest.txt
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:18620/ | grep -q 'Kurulum planını göster'
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          base = "http://127.0.0.1:18620"
+          def plan(data, origin=base, path="/api/verify", expected=200):
+              body=json.dumps(data).encode()
+              req=urllib.request.Request(base+path,body,{"Origin":origin,"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=4) as r: status,payload=r.status,json.load(r)
+              except urllib.error.HTTPError as r: status,payload=r.code,json.load(r)
+              assert status==expected, (status,payload)
+              return payload
+          for profile, domain in (("default","muratdelen.com"),("harran","harran.edu.tr"),("sanliurfa","sanliurfa.bel.tr")):
+              p=plan({"profile":profile})
+              assert p["domain"]==domain and p["startsServices"] is False
+          assert plan({"profile":"default","domain":"example.test"})["domain"]=="example.test"
+          plan({"profile":"default","domain":"https://not-an-input.test"},expected=400)
+          plan({"profile":"harran","domain":"override.test"},expected=400)
+          plan({"profile":"default"},origin="https://untrusted.test",expected=403)
+          plan({"profile":"default"},path="/api/start",expected=404)
+          PY
+          test "$(docker compose -f bootstrap/compose.yaml ps --services --status running)" = setup
+      - name: Stop only the ephemeral runner's setup project
+        if: always()
+        run: |
+          docker compose -f bootstrap/compose.yaml logs --no-color
+          docker compose -f bootstrap/compose.yaml down
+      - name: Save observed manifest digest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: observed-bootstrap-image
+          path: /tmp/nextsetup-digest.txt
+          retention-days: 1
