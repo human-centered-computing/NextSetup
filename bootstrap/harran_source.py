@@ -5,7 +5,7 @@ import sys
 import threading
 
 PROFILE = "harran.edu.tr"
-APPROVED_CONFIG = "494ae84e354a6d90390ab181d7f2c6873bf7a1e9"
+APPROVED_CONFIG = "3ddea27c707bda4cba27c3a2a1f8071b99a6264d"
 APPROVED_ORIGINS = {
     "https://github.com/human-centered-computing/nextconfig.git",
     "git@github.com:human-centered-computing/nextconfig.git",
@@ -13,10 +13,11 @@ APPROVED_ORIGINS = {
 
 
 class HarranSource:
-    def __init__(self, config, design, evidence):
+    def __init__(self, config, design, evidence, tls=None):
         self.config = config.resolve(strict=True)
         self.design = design.resolve(strict=True)
         self.evidence = evidence
+        self.tls = tls
         self.lock = threading.Lock()
         self.state = "waiting"
         self._verify()
@@ -53,7 +54,8 @@ class HarranSource:
                 os.chmod(log.name, 0o600)
                 done = subprocess.run(
                     [sys.executable, "-I", str(self.config / "scripts/apply-harran-source.py"),
-                     "--apply", "--nextdesign", str(self.design), "--output", str(self.evidence)],
+                     "--apply", "--nextdesign", str(self.design), "--output", str(self.evidence),
+                     *(["--reuse-local-tls", str(self.tls)] if self.tls else [])],
                     cwd=self.config, stdin=subprocess.DEVNULL, stdout=log, stderr=log, timeout=7200,
                 )
             with self.evidence.parent.joinpath("harran-source.log").open() as log:

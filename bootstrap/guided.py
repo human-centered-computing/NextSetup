@@ -179,9 +179,12 @@ def main():
     parser.add_argument("--test-catalog", type=Path, help="Private catalog fixture for an isolated local test")
     parser.add_argument("--harran-local-config", type=Path, help="Opt-in: clean, reviewed private NextConfig checkout")
     parser.add_argument("--harran-local-design", type=Path, help="Opt-in: clean NextDesign source checkout")
+    parser.add_argument("--harran-local-tls", type=Path, help="Optional existing owner-only trusted local TLS directory")
     args = parser.parse_args()
     if bool(args.harran_local_config) != bool(args.harran_local_design):
         parser.error("Harran development preview requires both reviewed source checkouts")
+    if args.harran_local_tls and not args.harran_local_config:
+        parser.error("Local TLS reuse requires Harran development mode")
     env = environment()
     require_local_docker(env)
     os.umask(0o077)
@@ -213,7 +216,7 @@ def main():
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         if args.harran_local_config:
             try:
-                server.harran_source = HarranSource(args.harran_local_config, args.harran_local_design, directory / "harran-source")
+                server.harran_source = HarranSource(args.harran_local_config, args.harran_local_design, directory / "harran-source", tls=args.harran_local_tls)
             except (OSError, ValueError, subprocess.SubprocessError):
                 parser.error("Harran development preview requires a fresh, reviewed source checkout")
         server.gate = StageGate(landing, core, directory)
