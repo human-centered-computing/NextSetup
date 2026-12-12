@@ -325,8 +325,8 @@ el("yes").onclick=()=>confirm(true);
 el("no").onclick=()=>confirm(false);
 
 const finalText={
-  en:["4 steps left","3 steps left","2 steps left","Final step","Check NextLife in Chrome","Open local NextLife","Sign in with the account you created. Open Home / Applications, then sign out.","Sign-in and sign-out worked","Local browser check confirmed by you.","This test does not verify public DNS or continue into NextMonitor.","The isolated Chrome window could not open.","This action is currently available on macOS with Google Chrome.","Opening Chrome…","Local setup checked"],
-  tr:["4 adım kaldı","3 adım kaldı","2 adım kaldı","Son adım","NextLife’ı Chrome’da doğrulayın","Yerel NextLife’ı aç","Oluşturduğunuz hesapla giriş yapın. Ana Sayfa / Uygulamalar’ı açıp ardından çıkış yapın.","Giriş ve çıkış çalıştı","Yerel tarayıcı testini onayladınız.","Bu test canlı DNS’i doğrulamaz ve NextMonitor’a geçmez.","Ayrı Chrome penceresi açılamadı.","Bu işlem şu anda Google Chrome yüklü Mac’lerde kullanılabilir.","Chrome açılıyor…","Yerel kurulum doğrulandı"],
+  en:["4 steps left","3 steps left","2 steps left","Final step","Open NextLife","Open","Sign in with the account you created. Open Home / Applications, then sign out.","Sign-in and sign-out worked","Local browser check confirmed by you.","This test does not verify public DNS or continue into NextMonitor.","The isolated Chrome window could not open.","This action is currently available on macOS with Google Chrome.","Opening Chrome…","Local setup checked"],
+  tr:["4 adım kaldı","3 adım kaldı","2 adım kaldı","Son adım","NextLife’ı aç","Aç","Oluşturduğunuz hesapla giriş yapın. Ana Sayfa / Uygulamalar’ı açıp ardından çıkış yapın.","Giriş ve çıkış çalıştı","Yerel tarayıcı testini onayladınız.","Bu test canlı DNS’i doğrulamaz ve NextMonitor’a geçmez.","Ayrı Chrome penceresi açılamadı.","Bu işlem şu anda Google Chrome yüklü Mac’lerde kullanılabilir.","Chrome açılıyor…","Yerel kurulum doğrulandı"],
   de:["Noch 4 Schritte","Noch 3 Schritte","Noch 2 Schritte","Letzter Schritt","NextLife in Chrome prüfen","Lokales NextLife öffnen","Mit dem erstellten Konto anmelden, Home / Anwendungen öffnen und abmelden.","An- und Abmeldung erfolgreich","Sie haben die lokale Browserprüfung bestätigt.","Öffentliches DNS und NextMonitor sind nicht Teil dieses Tests.","Das separate Chrome-Fenster konnte nicht geöffnet werden.","Diese Aktion ist derzeit auf macOS mit Google Chrome verfügbar.","Chrome wird geöffnet…","Lokale Installation geprüft"],
   ar:["تبقّت 4 خطوات","تبقّت 3 خطوات","تبقّت خطوتان","الخطوة الأخيرة","تحقق من NextLife في Chrome","فتح NextLife المحلي","سجّل الدخول بالحساب الذي أنشأته، وافتح الصفحة الرئيسية أو التطبيقات ثم سجّل الخروج.","نجح تسجيل الدخول والخروج","أكدتَ فحص المتصفح المحلي.","لا يتحقق هذا الاختبار من DNS العام ولا ينتقل إلى NextMonitor.","تعذر فتح نافذة Chrome المنفصلة.","هذا الإجراء متاح حاليًا على macOS مع Google Chrome.","جارٍ فتح Chrome…","تم التحقق من التثبيت المحلي"],
   ku:["4 gav mane","3 gav mane","2 gav mane","Gava dawî","NextLife di Chrome de kontrol bike","NextLife ya herêmî veke","Bi hesabê xwe têkeve, Mal / Sepanan veke û derkeve.","Têketin û derketin serkeftî bûn","Te kontrola geroka herêmî piştrast kir.","Ev test DNS a giştî kontrol nake û derbasî NextMonitor nabe.","Paceya Chrome ya cuda venebû.","Bi Google Chrome li ser macOS tê bikaranîn.","Chrome vedibe…","Sazkirina herêmî hat kontrolkirin"],
@@ -349,7 +349,7 @@ function renderFinalReview(){
   el("review-title").textContent=words[4];
   el("review-guide").textContent=words[6];
   el("review-host").textContent=pilotLocalHost;
-  el("open-pilot").textContent=words[5];
+  el("open-pilot").textContent=pilotLocalHost?words[5]+" · "+pilotLocalHost:words[5];
   el("open-pilot").disabled=pilotAction||!pilotAvailable;
   el("confirm-browser-check").textContent=words[7];
   el("confirm-browser-check").disabled=pilotAction||pilotReview!=="browser_opened";
