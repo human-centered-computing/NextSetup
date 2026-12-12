@@ -28,3 +28,8 @@
 
 .assistant-command{display:inline-flex;align-items:center;gap:.55rem;font-weight:700;padding:.7rem 1rem}
 .setup-support [hidden]{display:none!important}
+
+.module-plan-list{max-height:19rem;overflow:auto;padding:.5rem 1rem;list-style:none}
+.module-plan-list li+li{margin-block-start:.45rem}
+.module-plan-list label{display:block;margin:0}
+.module-plan-list small{display:block;margin-inline-start:1.65rem}

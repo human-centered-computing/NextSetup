@@ -64,6 +64,11 @@
 <a id="harran-source-monitor" href="https://nextlife.harran.edu.tr/nextmonitor" target="_blank" rel="noopener" hidden>Open NextMonitor</a>
 <button id="institution-back" type="button">Back to profiles</button>
 </section>
+<section id="module-plan" hidden aria-labelledby="module-plan-title">
+<h2 id="module-plan-title">Module plan</h2>
+<p id="module-plan-status" role="status"></p>
+<ul id="module-plan-list" class="module-plan-list"></ul>
+</section>
 <section id="credentials" hidden>
 <p id="chosen-domain"></p>
 <form id="account">
@@ -78,7 +83,8 @@
 <p id="password-feedback" role="status"></p>
 <p id="local-warning">Bu yalnızca yerel pilot hesabıdır. Ürettiğiniz veya seçtiğiniz parolayı başka hesaplarda kullanmayın.</p>
 <label><input type="checkbox" id="backup"> <span id="backup-label">Kullanıcı adı ve parolayı şifrelenmemiş metin dosyası olarak indir</span></label><br>
-<button id="start">Kurulumu başlat</button>
+<p><label><input id="accept-module-preview" type="checkbox" required> <span id="accept-module-preview-label">I approve only the listed limited preview.</span></label></p>
+<button id="start" disabled>Kurulumu başlat</button>
 <button id="credentials-back" type="button">Back to profiles</button>
 </form>
 </section>

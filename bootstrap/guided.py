@@ -16,6 +16,7 @@ from urllib.parse import urlsplit, parse_qs
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
 from install_progress import InstallProgress
+from module_plan import STARTABLE, plan as reviewed_module_plan, approve as approve_module_plan
 from institution_preflight import institution_preflight
 from pilot_browser import available as browser_available, open_pilot
 from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog, public_catalog_snapshot
@@ -26,6 +27,12 @@ sys.path.insert(0, str(ROOT / "examples" / "institution"))
 from resolve import resolve as resolve_institution
 
 class GuidedHandler(Handler):
+    def _module_plan(self, target, profile):
+        source = getattr(self.server, "harran_source", None)
+        ready = (target == "local" and profile == HARRAN and source is not None and
+                 (not isinstance(source, LazyHarranSource) or source.available()))
+        return reviewed_module_plan(target, profile, harran_available=ready)
+
     def do_GET(self):
         if not self._host():
             self.respond(403, {})
@@ -54,6 +61,15 @@ class GuidedHandler(Handler):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
                 self.respond(200, catalog)
+        elif route.path == "/api/module-plan" and self._paired():
+            values = parse_qs(route.query, keep_blank_values=True)
+            targets, profiles = values.get("target", []), values.get("profile", [])
+            if (set(values) != {"target", "profile"} or len(targets) != 1 or len(profiles) != 1
+                    or targets[0] not in {"local", "remote"}
+                    or (profiles[0] != "default" and
+                        (len(profiles[0]) > 244 or not DOMAIN.fullmatch(profiles[0])))):
+                return self.respond(422, {"error": "INVALID_MODULE_PLAN_SCOPE"})
+            return self.respond(200, self._module_plan(targets[0], profiles[0]))
         elif route.path == "/api/institution-preflight" and self._paired():
             values = parse_qs(route.query, keep_blank_values=True)
             profiles = values.get("profile", [])
@@ -98,9 +114,12 @@ class GuidedHandler(Handler):
                 if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
                     raise ValueError
                 approved = json.loads(self.rfile.read(length))
-                if (not isinstance(approved, dict) or set(approved) != {"profile", "approved", "username", "password"}
+                if (not isinstance(approved, dict) or set(approved) != {"profile", "approved", "username", "password", "modulePlan"}
                         or approved["profile"] != HARRAN or approved["approved"] is not True):
                     raise ValueError
+                modules = approve_module_plan(approved["modulePlan"], self._module_plan("local", HARRAN))
+                if frozenset(modules) != STARTABLE:
+                    raise ValueError("Unsupported Harran selection")
                 username, credential = read_operator(io.StringIO(json.dumps({"username": approved["username"], "password": approved["password"]})))
                 credentials = {"username": username, "credential": credential}
             except (ValueError, UnicodeError):
@@ -144,15 +163,16 @@ class GuidedHandler(Handler):
                     self.respond(409, {})
                     return
                 data = json.loads(raw)
-                if not isinstance(data, dict) or set(data) != {"domain", "username", "password"}:
+                if not isinstance(data, dict) or set(data) != {"domain", "username", "password", "modulePlan"}:
                     raise ValueError
+                modules = approve_module_plan(data.pop("modulePlan"), self._module_plan("local", "default"))
                 domain = data.pop("domain")
                 if not isinstance(domain, str):
                     raise ValueError
                 domain = domain.strip().lower() or DEFAULT_DOMAIN
                 if not DOMAIN.fullmatch(domain) or len(domain) > 244:
                     raise ValueError
-                status = self.server.gate.start((domain, read_operator(io.StringIO(json.dumps(data)))))
+                status = self.server.gate.start((domain, read_operator(io.StringIO(json.dumps(data))), modules))
             else:
                 data = json.loads(raw)
                 if not isinstance(data, dict) or set(data) != {"opened"}:
@@ -201,14 +221,18 @@ def main():
     project = "test-nextlife-session-" + secrets.token_hex(6)
     cert, key, state = (directory / name for name in ("cert.pem", "key.pem", "state"))
     def landing(prepared):
-        domain, _ = prepared
+        domain, _, modules = prepared
+        if frozenset(modules) != STARTABLE:
+            raise ValueError("Unsupported Default selection")
         with (directory / "landing.log").open("w") as log:
             command(["bash", "bootstrap/check-public-landing.sh", domain], env,
                     stdout=log, stderr=log, timeout=180)
     pilot_domain = None
     def core(prepared):
         nonlocal pilot_domain
-        domain, operator = prepared
+        domain, operator, modules = prepared
+        if frozenset(modules) != STARTABLE:
+            raise ValueError("Unsupported Default selection")
         portal_host, identity_host = f"nextlife.{domain}", f"nextid.{domain}"
         with (directory / "core.log").open("w") as log:
             command(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",

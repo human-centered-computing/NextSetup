@@ -213,11 +213,76 @@ function renderHarranSource(){
  el("harran-source-monitor").hidden=!active||harranSourceState!=="browser_review_pending";
  el("harran-source-monitor").textContent=words.monitor;
 }
+const installPlanText={
+ en:["Module plan","Checking the selected profile…","The module plan could not be loaded.","Limited preview only. Required modules marked unavailable will not start.","Review only: this wizard cannot start services for this target/profile.","Required","Optional","I approve starting only the available modules shown above. This is not a complete installation."],
+ tr:["Modül planı","Seçilen profil kontrol ediliyor…","Modül planı yüklenemedi.","Yalnızca sınırlı önizleme. Kullanılamıyor olarak işaretlenen zorunlu modüller başlatılmayacak.","Yalnızca inceleme: Bu sihirbaz bu hedef veya profil için servis başlatmaz.","Zorunlu","İsteğe bağlı","Yalnızca yukarıda kullanılabilir görünen modüllerin başlatılmasını onaylıyorum. Bu tam kurulum değildir."],
+ de:["Modulplan","Das gewählte Profil wird geprüft…","Der Modulplan konnte nicht geladen werden.","Nur begrenzte Vorschau. Nicht verfügbare Pflichtmodule werden nicht gestartet.","Nur Überprüfung: Für dieses Ziel oder Profil werden keine Dienste gestartet.","Pflicht","Optional","Ich bestätige nur den Start der angezeigten verfügbaren Module. Dies ist keine vollständige Installation."],
+ ar:["خطة الوحدات","جارٍ التحقق من الملف المحدد…","تعذر تحميل خطة الوحدات.","معاينة محدودة فقط. لن تُشغَّل الوحدات المطلوبة غير المتوفرة.","للمراجعة فقط: لن يبدأ المعالج خدمات لهذا الهدف أو الملف.","مطلوب","اختياري","أوافق على بدء الوحدات المتوفرة المعروضة فقط. هذا ليس تثبيتًا كاملًا."],
+ ku:["Plana modulan","Profîla hilbijartî tê kontrolkirin…","Plana modulan nehat barkirin.","Tenê pêşdîtina sînorkirî. Modulên pêwîst ên ne amade nayên destpêkirin.","Tenê ji bo kontrolê: ji bo vê armancê an profîlê xizmet nayên destpêkirin.","Pêwîst","Vebijarkî","Ez tenê destpêkirina modulên amade yên li jor dipejirînim. Ev sazkirina temam nîne."],
+ es:["Plan de módulos","Comprobando el perfil seleccionado…","No se pudo cargar el plan de módulos.","Vista previa limitada. Los módulos obligatorios no disponibles no se iniciarán.","Solo revisión: el asistente no iniciará servicios para este destino o perfil.","Obligatorio","Opcional","Apruebo iniciar solo los módulos disponibles que se muestran arriba. No es una instalación completa."],
+ "zh-CN":["模块计划","正在检查所选配置…","无法加载模块计划。","仅限预览。不可用的必需模块不会启动。","仅供审阅：向导不会为此目标或配置启动服务。","必需","可选","我仅批准启动上方列出的可用模块。这不是完整安装。"],
+ ja:["モジュール計画","選択したプロファイルを確認しています…","モジュール計画を読み込めませんでした。","限定プレビューです。利用できない必須モジュールは起動しません。","確認のみ：この対象やプロファイルのサービスは起動しません。","必須","任意","上に表示された利用可能なモジュールのみの起動を承認します。完全なインストールではありません。"]
+};
+const planReasons={
+ en:{BUNDLED_GATEWAY:"Included with the gateway; not a separate service.",VERIFIED_PREVIEW_BASELINE:"Included in this preview; prerequisites still apply.",UNMAPPED_NAME:"Not mapped to a verified catalog or installer entry.",REMOTE_FROM_HOST:"This local wizard does not run remote installations.",HARRAN_PREVIEW_UNAVAILABLE:"The reviewed local Harran source preview is unavailable here.",REFERENCE_PROFILE:"This institution profile is review-only.",REFERENCE_MODULE:"Reference or workspace; no service in this runner.",NOT_IN_REVIEWED_RUNNER:"This profile has no reviewed install integration for this module.",NO_REVIEWED_INSTALL_PATH:"No reviewed installation path for this profile."},
+ tr:{BUNDLED_GATEWAY:"Ağ geçidiyle birlikte gelir; ayrı servis değildir.",VERIFIED_PREVIEW_BASELINE:"Bu önizlemeye dahildir; önkoşullar geçerlidir.",UNMAPPED_NAME:"Doğrulanmış katalog veya kurucu kaydıyla eşleşmedi.",REMOTE_FROM_HOST:"Bu yerel sihirbaz uzak kurulum çalıştırmaz.",HARRAN_PREVIEW_UNAVAILABLE:"İncelenmiş yerel Harran kaynak önizlemesi burada kullanılamıyor.",REFERENCE_PROFILE:"Bu kurum profili yalnızca inceleme içindir.",REFERENCE_MODULE:"Başvuru kaydı veya çalışma alanı; bu kurucuda servis yok.",NOT_IN_REVIEWED_RUNNER:"Bu profilin kurucusunda bu modül için incelenmiş entegrasyon yok.",NO_REVIEWED_INSTALL_PATH:"Bu profil için incelenmiş kurulum yolu yok."}
+};
+let modulePlan=null, modulePlanKey=null, modulePlanRequest=0, modulePlanError=false;
+function modulePlanScope(){
+ const target=installTarget()||"local";
+ return [target,pick()==="organizations"?(org()||"unselected.invalid"):"default"];
+}
+function renderModulePlan(){
+ const words=installPlanText[language()]||installPlanText.en;
+ const reason=planReasons[language()]||planReasons.en;
+ el("module-plan").hidden=!paired||currentStep>1;
+ el("module-plan-title").textContent=words[0];
+ el("accept-module-preview-label").textContent=words[7];
+ el("module-plan-status").textContent=modulePlanError?words[2]:!modulePlan?words[1]:modulePlan.canStart?words[3]:words[4];
+ const list=el("module-plan-list");
+ list.replaceChildren();
+ for(const row of modulePlan?.modules||[]){
+  const item=document.createElement("li"), label=document.createElement("label");
+  const toggle=document.createElement("input"), note=document.createElement("small");
+  toggle.type="checkbox";toggle.checked=row.defaultOn;toggle.disabled=row.locked;
+  toggle.dataset.module=row.id;
+  toggle.addEventListener("change",()=>{el("accept-module-preview").checked=false;updateModuleStart();});
+  label.append(toggle, document.createTextNode(" "+row.id+(row.required?" · "+words[5]:" · "+words[6])));
+  note.textContent=reason[row.reason]||planReasons.en[row.reason];
+  item.append(label,note);list.append(item);
+ }
+ updateModuleStart();
+}
+function updateModuleStart(){
+ el("start").disabled=progressing||!modulePlan?.canStart||!el("accept-module-preview").checked;
+}
+function refreshModulePlan(force=false){
+ if(!paired)return;
+ const [target,profile]=modulePlanScope(), key=target+"|"+profile;
+ if(!force&&key===modulePlanKey){renderModulePlan();return;}
+ modulePlanKey=key;modulePlan=null;modulePlanError=false;
+ el("accept-module-preview").checked=false;
+ renderModulePlan();
+ const request=++modulePlanRequest;
+ json("/api/module-plan?"+new URLSearchParams({target,profile})).then(result=>{
+  if(request!==modulePlanRequest)return;
+  if(result.target!==target||result.profile!==profile||!Array.isArray(result.modules))throw new Error("Invalid plan");
+  modulePlan=result;renderModulePlan();
+ }).catch(()=>{
+  if(request!==modulePlanRequest)return;
+  modulePlanError=true;modulePlanKey=null;renderModulePlan();
+ });
+}
+function approvedModulePlan(){
+ if(!modulePlan?.canStart||!el("accept-module-preview").checked)return null;
+ return {revision:modulePlan.revision,selected:[...el("module-plan-list").querySelectorAll("input:checked")].map(i=>i.dataset.module),acceptLimitedPreview:true};
+}
+el("accept-module-preview").addEventListener("change",updateModuleStart);
 const harranSelected=()=>pick()==="organizations"&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
 function openCredentials(host){
  el("chosen-domain").textContent=host;
  el("profile").hidden=true;el("institution-review").hidden=true;
- el("credentials").hidden=false;saveDraft("credentials");step(1);el("username").focus();
+ el("credentials").hidden=false;saveDraft("credentials");step(1);refreshModulePlan(true);el("username").focus();
 }
 el("harran-source-start").onclick=()=>{
  if(harranSourceEnabled&&harranSelected()&&harranSourceState==="waiting")openCredentials("nextlife.harran.edu.tr");
@@ -298,18 +363,18 @@ async function loadCatalog(){
   }
 }
 el("setup-target").addEventListener("change",()=>{
- syncProfile();el("https-local-help").hidden=installTarget()!=="local";saveDraft("profile");
+ syncProfile();el("https-local-help").hidden=installTarget()!=="local";saveDraft("profile");refreshModulePlan();
 });
 el("profile-options").addEventListener("change",event=>{
   if(event.target.name==="institution")selectedInstitution=event.target.value;
-  syncProfile();saveDraft("profile");
+  syncProfile();saveDraft("profile");refreshModulePlan();
   if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
 });
 el("country").addEventListener("change",()=>{
   selectedCountry=el("country").value;
   selectedInstitution=null;
   el("organization-search").value="";
-  renderList();saveDraft("profile");
+  renderList();saveDraft("profile");refreshModulePlan();
 });
 el("organization-search").addEventListener("input",()=>renderList());
 const headers = {Authorization:"Bearer "+token};
@@ -361,6 +426,7 @@ function translate(){
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
   updateStepHeading();
   renderFinalReview();
+  renderModulePlan();
 }
 el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();saveDraft(!el("credentials").hidden?"credentials":!el("institution-review").hidden?"institution":"profile");};
 function step(number){currentStep=number;translate();}
@@ -477,14 +543,16 @@ el("account").onsubmit=async(event)=>{
   if (!paired || progressing) return;
   const username=el("username").value, password=el("password").value;
   if (password!==el("repeat").value) {notice(0);return;}
+  const modulePlan=approvedModulePlan();
+  if(!modulePlan)return;
   progressing=true;el("start").disabled=true;
   const harran=harranSelected();
   if(!harran)reserveLandingTab();
   try {
     if(harran){
-      await json("/api/start-harran-source",{profile:"harran.edu.tr",approved:true,username,password});
+      await json("/api/start-harran-source",{profile:"harran.edu.tr",approved:true,username,password,modulePlan});
     }else{
-      await json("/api/start",{domain:chosenDomain(),username,password});
+      await json("/api/start",{domain:chosenDomain(),username,password,modulePlan});
     }
     if (el("backup").checked) download(username,password);
     el("password").value=el("repeat").value="";
@@ -499,7 +567,7 @@ el("account").onsubmit=async(event)=>{
     }
   }catch{
     finishLandingTab(false);
-    progressing=false;el("start").disabled=false;
+    progressing=false;refreshModulePlan(true);
     notice(1);
   }
 };
@@ -662,6 +730,7 @@ async function initialize(){
   translate();
   if(!paired)return;
   const state=await poll(true);
+  if(state==="waiting")refreshModulePlan();
   if(pick()==="organizations")await loadCatalog();
   if(!draft||state!=="waiting"||currentStep!==0||installTarget()!=="local")return;
   if(pick()==="default"&&draft.page==="credentials"){
