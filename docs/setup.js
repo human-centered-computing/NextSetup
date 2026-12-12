@@ -34,3 +34,17 @@ $("copy").addEventListener("click",async()=>{
  catch{$("copied").textContent="Komutu seçip elle kopyalayın.";}
 });
 update();
+
+const harranTag="hc-nextsetup-v0.2.2";
+const harranArchive="hc-nextsetup-0.2.2-guided.tar.gz";
+const harranSha="7f075f3b215f026f0ee0dfa99e807551387ebad17c8b8cdfce183dddfd3eab";
+const defaultCommand=$("command").textContent;
+$("harran-command").textContent=defaultCommand
+  .replaceAll(archive,harranArchive)
+  .replace("/releases/download/"+tag+"/","/releases/download/"+harranTag+"/")
+  .replace(sha,harranSha)
+  .replace("exec python3 bootstrap/guided.py","exec bash scripts/start-harran-mac.sh");
+$("harran-copy").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("harran-command").textContent);$("harran-copied").textContent="Harran komutu kopyalandı.";}
+  catch{$("harran-copied").textContent="Harran komutunu seçip elle kopyalayın.";}
+});
