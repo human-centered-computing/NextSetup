@@ -4,6 +4,7 @@ import re
 
 REPOSITORY = "/repos/human-centered-computing/nextconfig/contents"
 DEFAULT_DOMAIN = "muratdelen.com"
+LOCALES = frozenset(("en", "tr", "de", "ar", "ku", "es", "zh-CN", "ja"))
 DOMAIN = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}\Z")
 
 def profiles_from_entries(entries):
@@ -26,7 +27,6 @@ def load_profiles(path):
     profiles = value["profiles"]
     if not isinstance(profiles, list):
         raise ValueError("CATALOG_UNAVAILABLE")
-    locales = {"en", "tr", "de", "ar", "ku", "es", "zh-CN", "ja"}
     result = {}
     for item in profiles:
         if not isinstance(item, dict) or set(item) not in ({"domain"}, {"domain", "translations"}):
@@ -37,7 +37,7 @@ def load_profiles(path):
             raise ValueError("CATALOG_UNAVAILABLE")
         if "translations" in item:
             translations = item["translations"]
-            if not isinstance(translations, dict) or set(translations) != locales:
+            if not isinstance(translations, dict) or set(translations) != LOCALES:
                 raise ValueError("CATALOG_UNAVAILABLE")
             for labels in translations.values():
                 if (not isinstance(labels, dict) or set(labels) != {"name", "description"}
@@ -45,3 +45,15 @@ def load_profiles(path):
                     raise ValueError("CATALOG_UNAVAILABLE")
         result[domain] = item
     return [result[domain] for domain in sorted(result)]
+
+
+def localized_profiles(path, locale):
+    if locale not in LOCALES:
+        raise ValueError("INVALID_LOCALE")
+    results = []
+    for record in load_profiles(path):
+        domain = record["domain"]
+        label = record.get("translations", {}).get(locale, {})
+        results.append({"domain": domain, "name": label.get("name", domain),
+                        "description": label.get("description", "")})
+    return results

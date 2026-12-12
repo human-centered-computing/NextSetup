@@ -10,33 +10,30 @@ try {
 const paired = pairingPattern.test(token);
 if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
-let institutions = [], catalogState = "idle";
+let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
 const org = () => document.querySelector("input[name=institution]:checked")?.value;
 const language = () => el("language").value;
 const orgWords = () => organizationLabels[language()] || organizationLabels.en;
 const normalize = text => text.toLocaleLowerCase("tr").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
-const labelsFor = row => row?.translations?.[language()] || row?.translations?.en || null;
-const labelsText = row => Object.values(row.translations || {}).map(x=>x.name).join(" ");
+const actions = () => institutionActions[language()] || institutionActions.en;
 function syncProfile(){
   const other=pick()==="organizations";
   el("organizations").hidden=!other;
   el("default-domain").hidden=other;
   el("next").disabled=!paired || (other ? !org() : pick()!=="default");
-  el("next").textContent=other ? orgWords()[5] : guidedLocales[language()][1];
+  el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
 }
-function renderList() {
-  const selected=org();
+function renderList(selected=org()) {
   const q=normalize(el("organization-search").value.trim());
   const list=el("organization-list");
   list.replaceChildren();
-  const matched=institutions.filter(x=>normalize(x.domain+" "+labelsText(x)).includes(q));
+  const matched=institutions.filter(x=>normalize(x.domain+" "+x.name).includes(q));
   for(const item of matched) {
     const label=document.createElement("label");label.className="profile-option";
     const radio=document.createElement("input");radio.type="radio";radio.name="institution";radio.value=item.domain;radio.checked=item.domain===selected;
     const domain=document.createElement("span");
-    const labels=labelsFor(item);
-    domain.textContent=labels?.name || item.domain;
-    if(labels) {const info=document.createElement("small");info.textContent=item.domain+" · "+labels.description;domain.append(info);}
+    domain.textContent=item.name;
+    if(item.description) {const info=document.createElement("small");info.textContent=item.domain+" · "+item.description;domain.append(info);}
     label.append(radio,domain);list.append(label);
   }
   showCatalogStatus();syncProfile();
@@ -46,18 +43,29 @@ function showCatalogStatus(){
     catalogState==="ready"&&!el("organization-list").children.length?3:null;
   el("catalog-status").textContent=i===null?"":orgWords()[i];
 }
+function showReview(){
+  const row=institutions.find(item=>item.domain===reviewedDomain);
+  el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
+}
 async function loadCatalog(){
-  if (!paired || catalogState==="loading" || catalogState==="ready") return;
-  catalogState="loading";showCatalogStatus();
+  const locale=language(), selected=org();
+  if (!paired || (catalogLocale===locale && (catalogState==="loading" || catalogState==="ready"))) return;
+  const request=++catalogRequest;
+  institutions=[];catalogLocale=locale;catalogState="loading";renderList();
   try {
-    const result=await json("/api/profiles");institutions=result.profiles;catalogState="ready";renderList();
-  } catch {catalogState="failed";showCatalogStatus();}
+    const result=await json("/api/profiles?locale="+encodeURIComponent(locale));
+    if(request!==catalogRequest) return;
+    if(result.locale!==locale) throw new Error();
+    institutions=result.profiles;catalogState="ready";renderList(selected);showReview();
+  } catch {
+    if(request===catalogRequest){catalogState="failed";renderList();}
+  }
 }
 el("profile-options").addEventListener("change",event=>{
   syncProfile();
   if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
 });
-el("organization-search").addEventListener("input", renderList);
+el("organization-search").addEventListener("input",()=>renderList());
 const headers = {Authorization:"Bearer "+token};
 let progressing = false;
 const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
@@ -72,14 +80,15 @@ function translate(){
   ["organizations-label","search-label","institution-title","institution-note","institution-back"].forEach((id,i)=>{
     el(id).textContent=orgWords()[[0,1,6,7,8][i]];
   });
-  if(catalogState==="ready")renderList(); else {showCatalogStatus();syncProfile();}
+  el("organizations-label").textContent=actions()[0];
+  if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
   el("language").setAttribute("aria-label",words[0]);
   for (const [index,id] of ["intro","local-warning","approval-help"].entries()) el(id).textContent=words[16+index];
   if(currentNotice!==null) el("status").textContent=(guidedMessages[lang]||guidedMessages.en)[currentNotice];
   el("heading").textContent=(currentStep===4?"":(currentStep+1)+". ")+words[11+currentStep];
 }
-el("language").onchange=translate;
+el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();};
 function step(number){currentStep=number;translate();}
 async function json(path, body) {
   const response=await fetch(path, body === undefined ? {headers} : {
@@ -94,8 +103,7 @@ const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com
 el("next").onclick=()=>{
   if(!paired) return;
   if(pick()==="organizations" && org()) {
-    const domain=org(), row=institutions.find(item=>item.domain===domain);
-    el("institution-name").textContent=labelsFor(row)?.name ? labelsFor(row).name+" · "+domain : domain;el("profile").hidden=true;el("institution-review").hidden=false;return;
+    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;return;
   }
   if(pick()!=="default") return;
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {

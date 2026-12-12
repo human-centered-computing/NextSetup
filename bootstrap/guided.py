@@ -9,10 +9,11 @@ import sys
 import argparse
 import tempfile
 from http.server import HTTPServer
+from urllib.parse import urlsplit, parse_qs
 
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
-from profile_catalog import DEFAULT_DOMAIN, DOMAIN, load_profiles
+from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_profiles
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
 from prepare import prepare, private_network, read_operator
@@ -28,16 +29,22 @@ class GuidedHandler(Handler):
             "/guided-locales.js": ("guided-locales.js", "text/javascript; charset=utf-8"),
             "/guided.css": ("guided.css", "text/css; charset=utf-8"),
         }
+        route = urlsplit(self.path)
         if self.path in assets:
             name, mime = assets[self.path]
             self.respond(200, (ROOT / "bootstrap" / name).read_bytes(), mime)
-        elif self.path == "/api/profiles" and self._paired():
+        elif route.path == "/api/profiles" and self._paired():
+            query = parse_qs(route.query, keep_blank_values=True)
+            values = query.get("locale", ["en"])
+            if set(query) - {"locale"} or len(values) != 1 or values[0] not in LOCALES:
+                self.respond(422, {"error": "INVALID_LOCALE"})
+                return
             try:
-                profiles = load_profiles(self.server.catalog_file)
+                profiles = localized_profiles(self.server.catalog_file, values[0])
             except (ValueError, OSError):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
-                self.respond(200, {"profiles": profiles})
+                self.respond(200, {"locale": values[0], "profiles": profiles})
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 self.respond(200, {"state": self.server.gate.state()})
