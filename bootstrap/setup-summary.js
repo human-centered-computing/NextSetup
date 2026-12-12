@@ -1,5 +1,5 @@
 "use strict";
-function buildSetupSummary(target, profile, state, readiness, review) {
+function buildSetupSummary(target, profile, state, readiness, review, sourceState) {
   const report = {
     schemaVersion: 1,
     target: target === "remote" ? "remote" : "local",
@@ -8,9 +8,20 @@ function buildSetupSummary(target, profile, state, readiness, review) {
     instructions: "https://github.com/human-centered-computing/nexthumanai/blob/main/Modules/NextSetup/README.md"
   };
   if (report.target === "remote") {
-    report.blocked.push("This release does not install on remote servers.");
+    report.blocked.push("This wizard does not connect to remote servers. Remote Harran is not verified.");
+    report.next.push("For NextLife Default only, open https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/remote-linux.md and run on the authorized Linux server.");
     report.next.push("Verify authorized SSH access, server Docker Compose, DNS, HTTPS, firewall and backups.");
     report.approvalRequired.push("Approve the exact target and changes only after a remote release is validated.");
+  } else if (report.profile === "harran" && sourceState && sourceState !== "waiting") {
+    if (sourceState === "browser_review_pending") {
+      report.done.push("The development core responded to local checks.");
+      report.next.push("Verify sign-in and check NextMonitor in the browser.");
+    } else if (sourceState === "running") {
+      report.next.push("Wait for the running installation; do not start another.");
+    } else {
+      report.blocked.push("The local Harran installation stopped before verification.");
+      report.next.push("Ask for the visible error label and diagnose before retrying.");
+    }
   } else if (report.profile !== "default") {
     const reasons={
       REFERENCE_ONLY:"This institution is listed as a reference.",
@@ -65,6 +76,9 @@ function buildAISetupCommand(context = {}) {
     ...(choices.length ? ["Already selected:", ...choices] : []),
     "Read the module and current official NextSetup release. Ask only for missing target (this computer or a remote server), profile and supported configuration choices. Honor the selections above unless I change them.",
     ...([0,1,2,3,4].includes(context.step) ? ["Setup step index: " + context.step + " (0 is profile selection)."] : []),
+    ...(["starting_landing","starting_core","awaiting_landing_confirmation","core_verified","failed","report_failed","running","browser_review_pending","port_occupied","local_hosts_required"].includes(context.state) ? ["Current setup status: " + context.state + ". Do not restart a running installation."] : []),
+    "If I report a problem, ask only for missing details such as the visible error, system and failed step. Start with read-only checks. Explain the cause, the proposed fix and how to undo it.",
+    ...(context.target === "remote" ? ["Use the supported NextLife Default Linux path only: https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/remote-linux.md. Do not switch from an institutional profile to Default without asking me."] : []),
     "Show the exact proposed commands and effects before I approve them. Only proceed with a validated installation path after my approval. If you cannot access the machine, give me the supported commands and wait for the results.",
     "At the end, show verified work, the prioritized next actions, blockers and any approvals needed. Never ask me to paste passwords, tokens, private setup links or raw logs."
   ].join("\n");

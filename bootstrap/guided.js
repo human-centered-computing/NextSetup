@@ -60,7 +60,7 @@ const handoffLabels={
 let lastInstallState="waiting", handoffCopyStatus=0;
 el("handoff-copy").onclick=async()=>{
   const profile=pick()==="default"?"default":org()||reviewedDomain;
-  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview),null,2);
+  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview,harranSourceState),null,2);
   const output=el("handoff-output");
   output.value=summary; output.hidden=false;
   try{ await navigator.clipboard.writeText(summary); handoffCopyStatus=3; }
@@ -159,7 +159,7 @@ function refreshAICommand(){
   const publicInstitution=other && institutions.find(row=>row.domain===org())?.domain;
   const updated=buildAISetupCommand({target:installTarget(),language:language(),profile:other?"institution":"default",
     country:other && countries.some(row=>row.id===selectedCountry)?selectedCountry:null,
-    publicInstitution,step:currentStep,customDomainChosen:el("domain").value.trim().length>0});
+    publicInstitution,step:currentStep,state:other&&publicInstitution==="harran.edu.tr"&&harranSourceState!=="waiting"?harranSourceState:lastInstallState,customDomainChosen:el("domain").value.trim().length>0});
   if(updated!==currentAICommand) {
     currentAICommand=updated;
     const field=el("setup-ai-url");
@@ -216,9 +216,9 @@ function pollHarranSource(){
  const poll=async()=>{
   try{
    const result=await json("/api/institution-preflight?profile=harran.edu.tr");
-   harranSourceState=result.harranSourceState||"failed";renderHarranSource();
+   harranSourceState=result.harranSourceState||"failed";renderHarranSource();refreshAICommand();
    if(harranSourceState==="running")setTimeout(poll,3000);
-  }catch{harranSourceState="failed";renderHarranSource();}
+  }catch{harranSourceState="failed";renderHarranSource();refreshAICommand();}
  };
  setTimeout(poll,3000);
 }
@@ -306,6 +306,16 @@ let progressing = false, landingTab = null;
 const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
 let currentStep=0, currentNotice=null;
 function notice(index){currentNotice=index;translate();}
+const remoteLabels={
+ en:["Remote Linux installation","Run NextLife Default on an authorized Linux server over SSH. This wizard does not connect to your server. Remote Harran installation has not been verified.","Open Linux installation guide ↗"],
+ tr:["Uzak Linux sunucusuna kurulum","NextLife Default’u erişim yetkiniz olan bir Linux sunucusunda SSH üzerinden kurabilirsiniz. Bu sihirbaz sunucuya bağlanmaz. Harran’ın uzak kurulumu doğrulanmadı.","Linux sunucusu kurulum rehberini aç ↗"],
+ de:["Installation auf einem Linux-Server","NextLife Default über SSH auf einem autorisierten Linux-Server installieren. Dieser Assistent stellt keine Verbindung her. Harran wurde nicht auf einem entfernten Server geprüft.","Linux-Installationsanleitung öffnen ↗"],
+ ar:["التثبيت على خادم Linux","ثبّت NextLife Default عبر SSH على خادم مصرح به. لا يتصل هذا المعالج بالخادم. لم يتم التحقق من تثبيت حران عن بُعد.","افتح دليل تثبيت Linux ↗"],
+ ku:["Sazkirin li servera Linux","NextLife Default bi SSH li servera Linux a destûrdar saz bike. Ev rêber bi serverê ve girê nade. Sazkirina Harran a dûr nehatiye piştrastkirin.","Rêbera sazkirina Linux veke ↗"],
+ es:["Instalación en un servidor Linux","Instala NextLife Default por SSH en un servidor autorizado. Este asistente no se conecta al servidor. La instalación remota de Harran no se ha verificado.","Abrir guía de instalación en Linux ↗"],
+ "zh-CN":["在远程 Linux 服务器上安装","通过 SSH 在获授权的 Linux 服务器上安装 NextLife Default。此向导不会连接服务器。Harran 的远程安装尚未验证。","打开 Linux 安装指南 ↗"],
+ ja:["リモート Linux サーバーへのインストール","許可された Linux サーバーで SSH を使い NextLife Default をインストールします。このウィザードはサーバーに接続しません。Harran のリモートインストールは未検証です。","Linux インストールガイドを開く ↗"]
+};
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
   el("https-local-help").hidden=installTarget()!=="local";
@@ -316,6 +326,7 @@ function translate(){
   ["handoff-title","handoff-help","handoff-copy"].forEach((id,index)=>{el(id).textContent=handoff[index];});
   el("handoff-status").textContent=handoffCopyStatus?handoff[handoffCopyStatus]:"";
   ["target-title","target-local-title","target-remote-title","target-remote-heading","target-remote-scope","target-remote-access","target-remote-docker","target-remote-network"].forEach((id,index)=>{el(id).textContent=(targetLabels[lang]||targetLabels.en)[index];});
+  ["target-remote-heading","target-remote-scope","remote-guide"].forEach((id,i)=>{el(id).textContent=(remoteLabels[lang]||remoteLabels.en)[i];});
   ["setup-path-title","setup-self-title","setup-self-help","setup-ai-link","setup-ai-help"].forEach((id,index)=>{el(id).textContent=help[index];});
   el("setup-ai-copy-label").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
   el("setup-ai-status").textContent=aiCopyState?(aiCopyLabels[lang]||aiCopyLabels.en)[aiCopyState]:"";
@@ -539,7 +550,7 @@ async function poll(resume=false) {
       showReview();step(2);if(sourceState==="running")pollHarranSource();
       return state;
     }
-    lastInstallState=state;
+    lastInstallState=state;refreshAICommand();
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
       if(state==="starting_core"){

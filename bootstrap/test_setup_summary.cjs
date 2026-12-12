@@ -47,3 +47,12 @@ test("local HTTPS handoff checks reality before asking for scoped approval",()=>
  assert.match(other,/do not disable TLS checks/);
  assert.doesNotMatch(buildLocalHttpsCommand("en injected-secret"),/injected-secret/);
 });
+
+test("remote guidance and safe recovery use only allowlisted details", () => {
+  const command = build.buildAISetupCommand({target:"remote", state:"failed"});
+  assert.match(command, /remote-linux\.md/);
+  assert.match(command, /Current setup status: failed/);
+  assert.match(command, /read-only checks/);
+  assert.doesNotMatch(build.buildAISetupCommand({state:"untrusted raw error"}), /untrusted raw error/);
+  assert.match(build("local", "harran.edu.tr", "waiting", null, null, "running").next[0], /do not start another/);
+});
