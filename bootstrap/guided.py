@@ -14,11 +14,14 @@ from urllib.parse import urlsplit, parse_qs
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
 from install_progress import InstallProgress
+from institution_preflight import institution_preflight
 from pilot_browser import available as browser_available, open_pilot
 from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog, public_catalog_snapshot
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
 from prepare import prepare, private_network, read_operator
+sys.path.insert(0, str(ROOT / "examples" / "institution"))
+from resolve import resolve as resolve_institution
 
 class GuidedHandler(Handler):
     def do_GET(self):
@@ -47,6 +50,12 @@ class GuidedHandler(Handler):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
                 self.respond(200, catalog)
+        elif route.path == "/api/institution-preflight" and self._paired():
+            values = parse_qs(route.query, keep_blank_values=True)
+            profiles = values.get("profile", [])
+            if set(values) != {"profile"} or len(profiles) != 1 or not DOMAIN.fullmatch(profiles[0]):
+                return self.respond(422, {"error": "INVALID_PROFILE"})
+            self.respond(200, {"readiness": self.server.institution_preflight(profiles[0]), "canStart": False})
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 state = self.server.gate.state()
@@ -173,6 +182,7 @@ def main():
             pilot_domain = domain
     with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
         server.gate = StageGate(landing, core, directory)
+        server.institution_preflight = lambda profile: institution_preflight(profile, env, resolve_institution)
         server.progress = InstallProgress(directory / "core.log", project)
         server.can_open_pilot = browser_available()
         server.review = "pending"
