@@ -7,7 +7,7 @@ import sys
 import threading
 
 PROFILE = "harran.edu.tr"
-APPROVED_CONFIG = "4b0d1c36a16b64b8641bccca9b2430240851ff50"
+APPROVED_CONFIG = "023ea85ce5297cc587cdc0dbdef607462e3f9bbc"
 APPROVED_ORIGINS = {
     "https://github.com/human-centered-computing/nextconfig.git",
     "git@github.com:human-centered-computing/nextconfig.git",

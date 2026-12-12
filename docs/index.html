@@ -1,6 +1,12 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.5" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın ve hedef makinenizde yalnızca NextSetup’ı başlatın. Profil seçimi açılan yerel ekranda yapılır.</p>
-<h2>1. Docker hazır mı?</h2>
+<div id="platform-picker" hidden><h2>1. Kurulum hedefini seçin</h2>
+<fieldset><legend>İşletim sistemi ve hedef</legend>
+<label class="choice"><input type="radio" name="platform" id="platform-mac" value="mac" checked> Mac</label>
+<label class="choice"><input type="radio" name="platform" id="platform-windows" value="windows"> Windows</label>
+<label class="choice"><input type="radio" name="platform" id="platform-linux" value="linux"> Uzak Linux sunucusu</label>
+</fieldset></div>
+<h2 id="docker-title">1. Docker hazır mı?</h2>
 <fieldset><legend>Hedef makinenizin durumu</legend>
 <label class="choice"><input id="docker-ready" name="docker" type="radio" value="ready" aria-controls="bootstrap">Docker hazır</label>
 <label class="choice"><input id="docker-not-ready" name="docker" type="radio" value="not-ready" aria-controls="help">Docker hazır değil</label></fieldset>
@@ -12,12 +18,17 @@
 <p>Kurulumdan sonra Docker’ı başlatın ve hedef makinenin terminalinde <code>docker version</code> ve <code>docker compose version</code> komutlarını çalıştırın. İkisi de başarılıysa devam edin.</p>
 <button id="docker-continue" type="button">Docker’ı kurdum, devam et</button></section>
 <section id="bootstrap" aria-labelledby="bootstrap-title" hidden>
-<h2 id="bootstrap-title" tabindex="-1">2. NextSetup’ı başlatın</h2>
-<p>Komutu Docker ve Python 3 kurulu Mac veya Linux terminalinde çalıştırın. Komut GitHub’daki sürümü indirip doğrular. Başka bir konteyneri durdurmaz veya silmez.</p>
+<h2 id="bootstrap-title" tabindex="-1">3. Hedefinizin komutunu alın</h2>
+<p id="platform-note"></p>
+<div id="server-fields" hidden>
+<p><a href="https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/remote-linux.md">DNS, sertifika ve SSH hazırlığı için Linux rehberini aç</a></p>
+<label>Alan adı <input id="server-domain" placeholder="example.org" autocomplete="off" maxlength="200"></label>
+<label>Sunucunun ağ arayüzü IPv4 adresi <input id="server-ip" placeholder="10.0.0.4" autocomplete="off" maxlength="15"></label>
+</div>
 <pre id="command" tabindex="0"></pre><button id="copy" type="button">Komutu kopyala</button> <span id="copied" aria-live="polite"></span>
-<h2>3. NextSetup’ı açın</h2>
+<div id="local-next"><h2>4. NextSetup’ı açın</h2>
 <p>Terminal’in yazdığı “Private local wizard” bağlantısını aynı makinede tarayıcıda açın. Terminal’i açık tutun ve bu özel bağlantıyı paylaşmayın.</p>
-<p><strong>Bu sürüm yerel Default çekirdeğini, tarayıcıda onay verdikten sonra kurabilir.</strong> Setup ekranında kendi bilgisayarınız veya uzak sunucu hazırlığı arasından seçim yapabilir, NextHumanAI komutunu kopyalayabilirsiniz. Harran’ın yerel Mac geliştirme kurulumu için aynı komutu çalıştırın ve açılan sihirbazda Harran Üniversitesi’ni seçin. Yalnız Harran, özel NextConfig deposuna erişebilen GitHub CLI oturumu gerektirir. Diğer kurumlar yalnızca incelenebilir; uzak kurulum ve canlı DNS değişikliği yapılmaz.</p>
+<p><strong>Bu sürüm yerel Default çekirdeğini, tarayıcıda onay verdikten sonra kurabilir.</strong> Setup ekranında kendi bilgisayarınız veya uzak sunucu hazırlığı arasından seçim yapabilir, NextHumanAI komutunu kopyalayabilirsiniz. Harran’ın yerel Mac geliştirme kurulumu için aynı komutu çalıştırın ve açılan sihirbazda Harran Üniversitesi’ni seçin. Yalnız Harran, özel NextConfig deposuna erişebilen GitHub CLI oturumu gerektirir. Diğer kurumların sayfadaki durumu seçilen sürüme bağlıdır.</p></div>
 <p><a id="compose" href="#">hc-nextsetup 0.2.5 yayını ve dosyaları</a></p>
 </section>
 <p class="footer"><a href="https://github.com/human-centered-computing/NextSetup">NextSetup kaynak kodu</a></p></main></body></html>
