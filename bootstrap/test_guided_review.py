@@ -128,7 +128,11 @@ class ReviewGateTest(unittest.TestCase):
         self.server.harran_source = fixture
         plan = self.get_plan(profile="harran.edu.tr")[1]
         self.assertEqual(plan["mode"], "harran_source_preview")
-        self.assertFalse(next(m for m in plan["modules"] if m["id"]=="NextNotify")["available"])
+        notify = next(m for m in plan["modules"] if m["id"] == "NextNotify")
+        self.assertTrue(all(notify[key] for key in ("available", "required", "defaultOn", "locked")))
+        without_notify = self.approval(plan)
+        without_notify["selected"].remove("NextNotify")
+        self.assertEqual(self.post("start-harran-source", body=json.dumps({**base, "modulePlan": without_notify})), 422)
         body = json.dumps({**base, "modulePlan": self.approval(plan)})
         self.assertEqual(self.post("start-harran-source", body=body, paired=False), 403)
         self.assertEqual(self.post("start-harran-source", body='{"profile":"harran.edu.tr","approved":false}'), 422)

@@ -7,13 +7,13 @@ import sys
 import threading
 
 PROFILE = "harran.edu.tr"
-APPROVED_CONFIG = "023ea85ce5297cc587cdc0dbdef607462e3f9bbc"
+APPROVED_CONFIG = "140ef45b2defa5ae2a2b8c087d2116012e383a7d"
 APPROVED_ORIGINS = {
     "https://github.com/human-centered-computing/nextconfig.git",
     "git@github.com:human-centered-computing/nextconfig.git",
 }
 
-MODULES = ("NextLog", "NextRole", "NextID", "NextLife")
+MODULES = ("NextLog", "NextRole", "NextID", "NextNotify", "NextLife")
 STAGES = {"LOCAL_HOST_AND_PORTS_READY": "configure", "RENDER_ISOLATED_COMPOSE": "configure",
           **{f"BUILD_{name}": f"build_{name}" for name in MODULES},
           **{f"START_{name}": f"start_{name}" for name in MODULES},

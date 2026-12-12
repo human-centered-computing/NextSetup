@@ -15,6 +15,7 @@ UNMAPPED = frozenset({"NextHome","NextRouteMap","NextStore","NextLoader","NextWo
 BASELINE = frozenset({"NextLife", "NextID", "NextRole", "NextLog"})
 BUNDLED = frozenset({"NextDesign"})
 STARTABLE = BASELINE | BUNDLED
+HARRAN_STARTABLE = STARTABLE | {"NextNotify"}
 INTEGRATION_PENDING = frozenset({"NextAI","NextCode","NextContribution","NextDeveloper","NextMonitor",
     "NextNotify","NextOrg","NextProject","NextResult","NextShield","NextSupport","NextVoice","NextStorage","NextLedger"})
 REFERENCE = frozenset({"NextMessage","NextRoadmap","NextArchitecture","NextOpenSource","NextDevOps",
@@ -28,7 +29,7 @@ def plan(target, profile, *, harran_available=False):
     rows = []
     for name in sorted({name for name in CATALOG["modules"] if name.startswith("Next")} | UNMAPPED):
         required = name in STANDARD or name in BUNDLED
-        available = runnable and name in STARTABLE
+        available = runnable and name in (HARRAN_STARTABLE if profile == HARRAN else STARTABLE)
         if available:
             reason = "BUNDLED_GATEWAY" if name in BUNDLED else "VERIFIED_PREVIEW_BASELINE"
         elif name in UNMAPPED:

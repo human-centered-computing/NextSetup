@@ -17,5 +17,7 @@ class HarranProgressTest(unittest.TestCase):
             self.assertEqual(source.progress_stage(),"build_NextRole")
             run.write_text("x"*260000)
             self.assertEqual(source.progress_stage(),"build_NextRole")
+            run.write_text("BUILD_NextNotify\nSTART_NextNotify\n")
+            self.assertEqual(source.progress_stage(),"start_NextNotify")
             run.write_text("CORE_HEALTHY_BROWSER_ACCEPTANCE_PENDING\n")
             self.assertEqual(source.progress_stage(),"verify")

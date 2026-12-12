@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, parse_qs
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
 from install_progress import InstallProgress
-from module_plan import STARTABLE, plan as reviewed_module_plan, approve as approve_module_plan
+from module_plan import HARRAN_STARTABLE, STARTABLE, plan as reviewed_module_plan, approve as approve_module_plan
 from institution_preflight import institution_preflight
 from pilot_browser import available as browser_available, open_pilot
 from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog, public_catalog_snapshot
@@ -118,7 +118,7 @@ class GuidedHandler(Handler):
                         or approved["profile"] != HARRAN or approved["approved"] is not True):
                     raise ValueError
                 modules = approve_module_plan(approved["modulePlan"], self._module_plan("local", HARRAN))
-                if frozenset(modules) != STARTABLE:
+                if frozenset(modules) != HARRAN_STARTABLE:
                     raise ValueError("Unsupported Harran selection")
                 username, credential = read_operator(io.StringIO(json.dumps({"username": approved["username"], "password": approved["password"]})))
                 credentials = {"username": username, "credential": credential}

@@ -203,8 +203,8 @@ function renderHarranSource(){
  const phaseText={config_source:tr?"NextConfig ayarları GitHub’dan indiriliyor.":"Downloading NextConfig settings from GitHub.",
   design_source:tr?"NextDesign kaynakları GitHub’dan indiriliyor.":"Downloading NextDesign sources from GitHub.",
   configure:tr?"Yerel adresler, portlar ve Docker yapılandırması kontrol ediliyor.":"Checking local addresses, ports and Docker configuration.",
-  verify:tr?"NextLife, NextID ve modül listesi doğrulanıyor.":"Checking NextLife, NextID and the module list."};
- const match=/^(build|start)_(NextLog|NextRole|NextID|NextLife)$/.exec(harranProgress||"");
+  verify:tr?"NextLife, NextID, NextNotify ve modül listesi doğrulanıyor.":"Checking NextLife, NextID, NextNotify and the module list."};
+ const match=/^(build|start)_(NextLog|NextRole|NextID|NextNotify|NextLife)$/.exec(harranProgress||"");
  const work=match?match[2]+(tr?(match[1]==="build"?" derleniyor.":" başlatılıyor."):(match[1]==="build"?" is building.":" is starting.")):phaseText[harranProgress];
  const result=words[harranSourceState]||words.ready;
  el("harran-source-status").textContent=active?(harranSourceState==="running"&&work?work:harranSourceState==="failed"&&work?

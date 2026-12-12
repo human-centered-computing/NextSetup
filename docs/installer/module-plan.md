@@ -15,8 +15,9 @@ to the installer. On this release only the reviewed local core preview can run.
   is not silently changed to NextStorage; NextRouteMap is not silently changed
   to NextRoadmap. NextWork has no independently verified catalog entry here.
 - The existing Harran source preview is shown only if it can be offered. Its
-  currently pinned runner does not start NextNotify. The local wizard does not
-  deploy over SSH or start reference institution profiles.
+  pinned runner also starts NextNotify as a required module and verifies its
+  health before browser review. The Default preview does not start NextNotify.
+  The local wizard does not deploy over SSH or start reference institution profiles.
 
 The paired wizard reads the plan from its local server. The server independently
 recomputes the selected target/profile plan and rejects changed approvals,
