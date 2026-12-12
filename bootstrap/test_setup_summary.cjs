@@ -37,3 +37,13 @@ test("new selections produce a new command without sharing a private domain",()=
  assert.match(custom,/custom domain was entered/);
  assert.doesNotMatch(custom,/internal\.example/);
 });
+
+test("local HTTPS handoff checks reality before asking for scoped approval",()=>{
+ const {buildLocalHttpsCommand}=require("./setup-summary.js");
+ assert.match(buildLocalHttpsCommand("tr"),/onayımı almadan/);
+ assert.match(buildLocalHttpsCommand("tr"),/NextLife hem NextID/);
+ const other=buildLocalHttpsCommand("de");
+ assert.match(other,/language: de/); assert.match(other,/read-only/);
+ assert.match(other,/do not disable TLS checks/);
+ assert.doesNotMatch(buildLocalHttpsCommand("en injected-secret"),/injected-secret/);
+});
