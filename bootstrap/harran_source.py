@@ -7,11 +7,28 @@ import sys
 import threading
 
 PROFILE = "harran.edu.tr"
-APPROVED_CONFIG = "ffddc4c25b608172f45505832263a8bc4ccffbac"
+APPROVED_CONFIG = "4b0d1c36a16b64b8641bccca9b2430240851ff50"
 APPROVED_ORIGINS = {
     "https://github.com/human-centered-computing/nextconfig.git",
     "git@github.com:human-centered-computing/nextconfig.git",
 }
+
+MODULES = ("NextLog", "NextRole", "NextID", "NextLife")
+STAGES = {"LOCAL_HOST_AND_PORTS_READY": "configure", "RENDER_ISOLATED_COMPOSE": "configure",
+          **{f"BUILD_{name}": f"build_{name}" for name in MODULES},
+          **{f"START_{name}": f"start_{name}" for name in MODULES},
+          "CHECK_IDENTITY_BOOTSTRAP": "verify", "WAIT_IDENTITY_BOOTSTRAP": "verify",
+          "CORE_HEALTHY_BROWSER_ACCEPTANCE_PENDING": "verify"}
+
+def log_tail(path):
+    try:
+        with path.open("rb") as handle:
+            end = handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, end - 256_000))
+            return handle.read().decode(errors="replace").splitlines()
+    except OSError:
+        return []
+
 
 
 class HarranSource:
@@ -49,6 +66,24 @@ class HarranSource:
         with self.lock:
             return self.state
 
+    def progress_stage(self):
+        # Return an allowlisted phase, never Git output, Docker logs or credentials.
+        run = self.evidence.parent / "harran-source.log"
+        stage = "configure" if run.exists() else "config_source"
+        if not run.exists() and any(line.startswith("Fetching the reviewed NextDesign")
+                                    for line in log_tail(run.with_name("harran-source-preparation.log"))):
+            stage = "design_source"
+        for line in reversed(log_tail(run)):
+            if line in STAGES:
+                stage = STAGES[line]
+                break
+        order = ["config_source", "design_source", "configure",
+                 *(f"{verb}_{name}" for name in MODULES for verb in ("build", "start")), "verify"]
+        with self.lock:
+            previous = getattr(self, "latest_stage", "config_source")
+            self.latest_stage = max(previous, stage, key=order.index)
+            return self.latest_stage
+
     def _run(self):
         outcome = "failed"
         try:
@@ -66,8 +101,7 @@ class HarranSource:
                     **({"input": json.dumps(credentials).encode()} if credentials else {"stdin": subprocess.DEVNULL}),
                     env=getattr(self, "source_environment", None),
                 )
-            with self.evidence.parent.joinpath("harran-source.log").open() as log:
-                markers = log.read(200_000).splitlines()
+            markers = log_tail(self.evidence.parent / "harran-source.log")
             if done.returncode == 0 and "CORE_HEALTHY_BROWSER_ACCEPTANCE_PENDING" in markers:
                 outcome = "browser_review_pending"
             elif any(line.startswith("LOCAL_PORT_OCCUPIED:") for line in markers):

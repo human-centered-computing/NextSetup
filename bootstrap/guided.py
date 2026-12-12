@@ -63,7 +63,8 @@ class GuidedHandler(Handler):
                 return self.respond(200, {"readiness": "NEXTCONFIG_UNAVAILABLE", "canStart": False})
             if source is not None and profiles[0] == HARRAN:
                 self.respond(200, {"readiness": "LOCAL_SOURCE_PREVIEW", "canStart": True,
-                                   "harranSourceState": source.snapshot()})
+                                   "harranSourceState": source.snapshot(),
+                                   "harranProgress": source.progress_stage() if isinstance(source, HarranSource) else None})
             else:
                 self.respond(200, {"readiness": self.server.institution_preflight(profiles[0]), "canStart": False})
         elif self.path in {"/api/status", "/api/report"} and self._paired():
@@ -72,6 +73,7 @@ class GuidedHandler(Handler):
                 source = getattr(self.server, "harran_source", None)
                 self.respond(200, {"state": state, "progress": self.server.progress.snapshot(state),
                                    "harranSourceState": source.snapshot() if source is not None else None,
+                                   "harranProgress": source.progress_stage() if isinstance(source, HarranSource) else None,
                                    "review": self.server.review, "canOpenPilot": self.server.can_open_pilot,
                                    "pilotHost": self.server.pilot_host() if state == "core_verified" else None})
             elif self.server.report.is_file():

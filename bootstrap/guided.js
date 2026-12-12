@@ -98,7 +98,7 @@ function syncProfile(){
   el("organizations").hidden=!other;
   el("default-domain").hidden=other;
   el("next").disabled=remote || !paired || (other ? !org() : pick()!=="default");
-  el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
+  el("next").textContent=other ? org()==="harran.edu.tr" ? (language()==="tr"?"Kullanıcı adı ve parola belirle":"Set username and password") : actions()[1] : guidedLocales[language()][1];
   refreshAICommand();
 }
 function renderCountries(defaultCountry){
@@ -187,7 +187,7 @@ const institutionNextHelp={
   en:{NEXTCONFIG_UNAVAILABLE:"Sign in to GitHub CLI on this computer using an account that can read NextConfig, then return to profiles and select Harran again. Do not paste access tokens here.", PACKAGE_MISSING:"No local change is needed. Wait until the reviewed Harran package is published; retrying or editing DNS will not fix this.",PACKAGE_INVALID:"No services started. Ask the release maintainer to correct the package before retrying.",PACKAGE_INCOMPLETE:"No services started. Missing images must be published in GitHub first.",RUNTIME_NOT_VERIFIED:"Wait for the verified installation release. Keep the existing Docker services and network settings unchanged."},
   tr:{NEXTCONFIG_UNAVAILABLE:"Bu bilgisayarda NextConfig okuma yetkisi olan hesabınızla GitHub CLI’da oturum açın. Ardından profil seçimine dönüp Harran’ı yeniden seçin. Erişim anahtarını buraya yapıştırmayın.",PACKAGE_MISSING:"Bilgisayarınızda değişiklik gerekmiyor. Doğrulanmış Harran paketi yayımlanana kadar bekleyin; DNS değiştirmek veya tekrar denemek bu eksiği gidermez.",PACKAGE_INVALID:"Hiçbir servis başlamadı. Yeniden denemeden önce paket sorumlusunun paketi düzeltmesi gerekiyor.",PACKAGE_INCOMPLETE:"Hiçbir servis başlamadı. Eksik imajlar önce GitHub’da yayımlanmalı.",RUNTIME_NOT_VERIFIED:"Doğrulanmış kurulumu bekleyin. Mevcut Docker servislerini veya ağ ayarlarını değiştirmeyin."}
 };
-let lastReadiness=null, harranSourceState="waiting", harranSourceEnabled=false;
+let lastReadiness=null, harranSourceState="waiting", harranSourceEnabled=false, harranProgress=null;
 const harranSourceLabels={
  en:{ready:"Development only: start fresh local Harran services from reviewed code. Existing services are not replaced.",start:"Set username and password",monitor:"Open NextMonitor",running:"Preparing and testing local services…",port_occupied:"An existing service is using local port 80 or 443. Nothing was replaced.",local_hosts_required:"Point the Harran portal and identity names to this computer, then restart the wizard.",browser_review_pending:"Core services responded. Now verify sign-in and NextMonitor in your browser.",failed:"The source installation did not complete. Existing services were not replaced."},
  tr:{ready:"Yalnızca geliştirme: incelenmiş kaynak koddan temiz Harran kurulumu. Mevcut servisler değiştirilmez.",start:"Kullanıcı adı ve parola belirle",monitor:"NextMonitor’u aç",running:"Yerel servisler hazırlanıyor ve doğrulanıyor…",port_occupied:"Yerel 80 veya 443 portu kullanımda. Mevcut servis değiştirilmedi.",local_hosts_required:"Harran portal ve giriş adreslerini bu bilgisayara eşleyip sihirbazı yeniden başlatın.",browser_review_pending:"Çekirdek servisler yanıt verdi. Tarayıcıda girişi ve NextMonitor’u doğrulayın.",failed:"Kaynak kurulumu tamamlanmadı. Mevcut servisler değiştirilmedi."}
@@ -199,7 +199,16 @@ function renderHarranSource(){
  el("institution-back").disabled=harranSourceState==="running";
  el("harran-source-start").disabled=harranSourceState!=="waiting";
  el("harran-source-start").textContent=words.start;
- el("harran-source-status").textContent=active?(words[harranSourceState]||words.ready):"";
+ const tr=language()==="tr";
+ const phaseText={config_source:tr?"NextConfig ayarları GitHub’dan indiriliyor.":"Downloading NextConfig settings from GitHub.",
+  design_source:tr?"NextDesign kaynakları GitHub’dan indiriliyor.":"Downloading NextDesign sources from GitHub.",
+  configure:tr?"Yerel adresler, portlar ve Docker yapılandırması kontrol ediliyor.":"Checking local addresses, ports and Docker configuration.",
+  verify:tr?"NextLife, NextID ve modül listesi doğrulanıyor.":"Checking NextLife, NextID and the module list."};
+ const match=/^(build|start)_(NextLog|NextRole|NextID|NextLife)$/.exec(harranProgress||"");
+ const work=match?match[2]+(tr?(match[1]==="build"?" derleniyor.":" başlatılıyor."):(match[1]==="build"?" is building.":" is starting.")):phaseText[harranProgress];
+ const result=words[harranSourceState]||words.ready;
+ el("harran-source-status").textContent=active?(harranSourceState==="running"&&work?work:harranSourceState==="failed"&&work?
+   result+" "+(tr?"Durduğu aşama: ":"Failed step: ")+work:result):"";
  el("harran-source-monitor").hidden=!active||harranSourceState!=="browser_review_pending";
  el("harran-source-monitor").textContent=words.monitor;
 }
@@ -216,7 +225,7 @@ function pollHarranSource(){
  const poll=async()=>{
   try{
    const result=await json("/api/institution-preflight?profile=harran.edu.tr");
-   harranSourceState=result.harranSourceState||"failed";renderHarranSource();refreshAICommand();
+   harranSourceState=result.harranSourceState||"failed";harranProgress=result.harranProgress||null;renderHarranSource();refreshAICommand();
    if(harranSourceState==="running")setTimeout(poll,3000);
   }catch{harranSourceState="failed";renderHarranSource();refreshAICommand();}
  };
@@ -224,6 +233,7 @@ function pollHarranSource(){
 }
 function renderInstitutionReadiness(){
   renderHarranSource();
+  el("institution-note").hidden=reviewedDomain==="harran.edu.tr";
   if(!lastReadiness)return;
   const lang=language(), messages=readinessMessages[lang] || readinessMessages.en;
   el("institution-readiness").textContent=lastReadiness==="LOCAL_SOURCE_PREVIEW"?"":messages[lastReadiness] || messages.PACKAGE_INVALID;
@@ -263,7 +273,7 @@ async function checkInstitution(profile,advance=false){
     const result=await json("/api/institution-preflight?profile="+encodeURIComponent(profile));
     if(request===readinessRequest&&profile===reviewedDomain){
       harranSourceEnabled=result.canStart===true&&result.readiness==="LOCAL_SOURCE_PREVIEW";
-      harranSourceState=result.harranSourceState||"waiting";
+      harranSourceState=result.harranSourceState||"waiting";harranProgress=result.harranProgress||null;
       show(result.readiness);
       if(advance&&harranSourceEnabled&&profile==="harran.edu.tr"&&harranSourceState==="waiting"&&installTarget()==="local"){
         openCredentials("nextlife.harran.edu.tr");
@@ -540,12 +550,12 @@ function renderProgress(){
 }
 async function poll(resume=false) {
   try{
-    const {state,progress,review,canOpenPilot,pilotHost,harranSourceState:sourceState}=await json("/api/status");
+    const {state,progress,review,canOpenPilot,pilotHost,harranSourceState:sourceState,harranProgress:sourceProgress}=await json("/api/status");
     if(resume&&state==="waiting"&&sourceState&&sourceState!=="waiting"){
       document.querySelector('input[name="setup-target"][value="local"]').checked=true;
       document.querySelector('input[name="install-profile"][value="organizations"]').checked=true;
       reviewedDomain=selectedInstitution="harran.edu.tr";selectedCountry="tr";
-      harranSourceEnabled=true;harranSourceState=sourceState;progressing=true;
+      harranSourceEnabled=true;harranSourceState=sourceState;harranProgress=sourceProgress||null;progressing=true;
       el("profile").hidden=true;el("credentials").hidden=true;el("institution-review").hidden=false;
       showReview();step(2);if(sourceState==="running")pollHarranSource();
       return state;
@@ -612,6 +622,7 @@ function updateStepHeading(){
   const words=guidedLocales[language()];
   el("steps-left").textContent=currentStep===4||pilotReview==="confirmed"?"":finalWords()[currentStep];
   el("heading").textContent=currentStep===3?(pilotReview==="confirmed"?finalWords()[13]:finalWords()[4]):
+    currentStep===2&&harranSelected()?(language()==="tr"?"Harran yerel kurulumu":"Harran local installation"):
     currentStep===2&&coreProgress?(coreProgress.phase==="verifying"?(progressText[language()]||progressText.en)[5]:(progressText[language()]||progressText.en)[0]):words[11+currentStep];
 }
 function renderFinalReview(){
