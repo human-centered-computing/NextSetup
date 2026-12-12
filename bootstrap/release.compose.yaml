@@ -1,0 +1,11 @@
+name: hc-nextsetup
+services:
+  setup:
+    image: ghcr.io/human-centered-computing/hc-nextsetup:0.1.0
+    container_name: hc-nextsetup
+    ports: ["127.0.0.1:18620:18620"]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=1m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: "no"

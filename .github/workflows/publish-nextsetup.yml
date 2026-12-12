@@ -1,0 +1,44 @@
+name: Publish hc-nextsetup
+on:
+  push:
+    tags: ['hc-nextsetup-v0.1.0']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/human-centered-computing/hc-nextsetup:0.1.0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test and build the catalog-only release
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s bootstrap
+          node --check bootstrap/catalog.js
+          docker build -t "$IMAGE" .
+          docker compose -f bootstrap/release.compose.yaml up -d --pull never
+          trap 'docker compose -f bootstrap/release.compose.yaml down' EXIT
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --max-time 6 http://127.0.0.1:18620/ | grep -q '<title>NextSetup</title>'
+          curl -fsS http://127.0.0.1:18620/api/profiles?locale=tr | python3 -c 'import json,sys; x=json.load(sys.stdin); assert x["defaultCountry"]=="tr"; assert {p["domain"] for p in x["profiles"]} >= {"harran.edu.tr","hacettepe.edu.tr","siverek.bel.tr"}'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18620/api/start)" = 501
+      - name: Publish a downloadable Docker archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker save "$IMAGE" | gzip -n > hc-nextsetup-0.1.0-linux-amd64.tar.gz
+          sha256sum hc-nextsetup-0.1.0-linux-amd64.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title 'hc-nextsetup 0.1.0' --notes 'Local NextCatalog profile review in Docker (linux/amd64). This release does not run module installations or connect to private NextConfig. No Docker socket is mounted.' hc-nextsetup-0.1.0-linux-amd64.tar.gz SHA256SUMS bootstrap/release.compose.yaml
+      - name: Publish the same verified image to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker push "$IMAGE"
