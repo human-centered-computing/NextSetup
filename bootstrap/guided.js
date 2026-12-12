@@ -11,6 +11,8 @@ const paired = pairingPattern.test(token);
 if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
 let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
+let countries = [], selectedCountry = null, selectedInstitution = null;
+const countryLabels={en:"Country",tr:"Ülke",de:"Land",ar:"البلد",ku:"Welat",es:"País","zh-CN":"国家",ja:"国"};
 const org = () => document.querySelector("input[name=institution]:checked")?.value;
 const language = () => el("language").value;
 const orgWords = () => organizationLabels[language()] || organizationLabels.en;
@@ -23,14 +25,22 @@ function syncProfile(){
   el("next").disabled=!paired || (other ? !org() : pick()!=="default");
   el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
 }
-function renderList(selected=org()) {
+function renderCountries(defaultCountry){
+  if(!countries.some(item=>item.id===selectedCountry))selectedCountry=defaultCountry;
+  const field=el("country");
+  field.replaceChildren(...countries.map(item=>new Option(item.name,item.id)));
+  if(selectedCountry)field.value=selectedCountry;
+  el("country-field").hidden=!countries.length;
+  field.disabled=catalogState!=="ready";
+}
+function renderList() {
   const q=normalize(el("organization-search").value.trim());
   const list=el("organization-list");
   list.replaceChildren();
-  const matched=institutions.filter(x=>normalize(x.domain+" "+x.name).includes(q));
+  const matched=institutions.filter(x=>(!selectedCountry||x.country===selectedCountry)&&normalize(x.domain+" "+x.name).includes(q));
   for(const item of matched) {
     const label=document.createElement("label");label.className="profile-option";
-    const radio=document.createElement("input");radio.type="radio";radio.name="institution";radio.value=item.domain;radio.checked=item.domain===selected;
+    const radio=document.createElement("input");radio.type="radio";radio.name="institution";radio.value=item.domain;radio.checked=item.domain===selectedInstitution;
     const domain=document.createElement("span");
     domain.textContent=item.name;
     if(item.description) {const info=document.createElement("small");info.textContent=item.domain+" · "+item.description;domain.append(info);}
@@ -48,22 +58,29 @@ function showReview(){
   el("institution-name").textContent=row?.description ? row.name+" · "+row.domain : reviewedDomain || "";
 }
 async function loadCatalog(){
-  const locale=language(), selected=org();
+  const locale=language();
   if (!paired || (catalogLocale===locale && (catalogState==="loading" || catalogState==="ready"))) return;
   const request=++catalogRequest;
-  institutions=[];catalogLocale=locale;catalogState="loading";renderList();
+  institutions=[];catalogLocale=locale;catalogState="loading";el("country").disabled=true;renderList();
   try {
     const result=await json("/api/profiles?locale="+encodeURIComponent(locale));
     if(request!==catalogRequest) return;
     if(result.locale!==locale) throw new Error();
-    institutions=result.profiles;catalogState="ready";renderList(selected);showReview();
+    institutions=result.profiles;countries=result.countries;catalogState="ready";renderCountries(result.defaultCountry);renderList();showReview();
   } catch {
     if(request===catalogRequest){catalogState="failed";renderList();}
   }
 }
 el("profile-options").addEventListener("change",event=>{
+  if(event.target.name==="institution")selectedInstitution=event.target.value;
   syncProfile();
   if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
+});
+el("country").addEventListener("change",()=>{
+  selectedCountry=el("country").value;
+  selectedInstitution=null;
+  el("organization-search").value="";
+  renderList();
 });
 el("organization-search").addEventListener("input",()=>renderList());
 const headers = {Authorization:"Bearer "+token};
@@ -81,6 +98,7 @@ function translate(){
     el(id).textContent=orgWords()[[0,1,6,7,8][i]];
   });
   el("organizations-label").textContent=actions()[0];
+  el("country-label").textContent=countryLabels[lang]||countryLabels.en;
   if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
   el("language").setAttribute("aria-label",words[0]);

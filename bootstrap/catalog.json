@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "profiles": [
     {
       "domain": "harran.edu.tr",
@@ -36,7 +36,46 @@
           "name": "哈兰大学",
           "description": "面向哈兰大学的配置档案。"
         }
-      }
+      },
+      "country": "tr"
+    },
+    {
+      "domain": "hs-rm.de",
+      "translations": {
+        "ar": {
+          "name": "جامعة راين ماين للعلوم التطبيقية",
+          "description": "ملف إعداد مرجعي لجامعة راين ماين للعلوم التطبيقية."
+        },
+        "de": {
+          "name": "Hochschule RheinMain",
+          "description": "Referenzprofil für die Hochschule RheinMain."
+        },
+        "en": {
+          "name": "Hochschule RheinMain",
+          "description": "Reference configuration profile for Hochschule RheinMain."
+        },
+        "es": {
+          "name": "Hochschule RheinMain",
+          "description": "Perfil de configuración de referencia para Hochschule RheinMain."
+        },
+        "ja": {
+          "name": "ラインマイン応用科学大学",
+          "description": "ラインマイン応用科学大学の参照設定プロファイル。"
+        },
+        "ku": {
+          "name": "Hochschule RheinMain",
+          "description": "Profîla mînak a veavakirinê ji bo Hochschule RheinMain."
+        },
+        "tr": {
+          "name": "Hochschule RheinMain",
+          "description": "Hochschule RheinMain için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "莱茵美因应用科学大学",
+          "description": "莱茵美因应用科学大学的参考配置文件。"
+        }
+      },
+      "country": "de"
     },
     {
       "domain": "sanliurfa.bel.tr",
@@ -73,6 +112,38 @@
           "name": "尚勒乌尔法大都会市政府",
           "description": "面向尚勒乌尔法大都会市政府的参考配置。"
         }
+      },
+      "country": "tr"
+    }
+  ],
+  "defaultCountry": "tr",
+  "countries": [
+    {
+      "id": "tr",
+      "nativeName": "Türkiye",
+      "names": {
+        "en": "Türkiye",
+        "tr": "Türkiye",
+        "de": "Türkei",
+        "ar": "تركيا",
+        "ku": "Tirkiye",
+        "es": "Turquía",
+        "zh-CN": "土耳其",
+        "ja": "トルコ"
+      }
+    },
+    {
+      "id": "de",
+      "nativeName": "Deutschland",
+      "names": {
+        "en": "Germany",
+        "tr": "Almanya",
+        "de": "Deutschland",
+        "ar": "ألمانيا",
+        "ku": "Almanya",
+        "es": "Alemania",
+        "zh-CN": "德国",
+        "ja": "ドイツ"
       }
     }
   ]

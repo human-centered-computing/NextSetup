@@ -13,7 +13,7 @@ from urllib.parse import urlsplit, parse_qs
 
 from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
-from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_profiles
+from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
 from prepare import prepare, private_network, read_operator
@@ -40,11 +40,11 @@ class GuidedHandler(Handler):
                 self.respond(422, {"error": "INVALID_LOCALE"})
                 return
             try:
-                profiles = localized_profiles(self.server.catalog_file, values[0])
+                catalog = localized_catalog(self.server.catalog_file, values[0])
             except (ValueError, OSError):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
-                self.respond(200, {"locale": values[0], "profiles": profiles})
+                self.respond(200, catalog)
         elif self.path in {"/api/status", "/api/report"} and self._paired():
             if self.path == "/api/status":
                 self.respond(200, {"state": self.server.gate.state()})
