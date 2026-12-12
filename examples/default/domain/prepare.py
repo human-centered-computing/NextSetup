@@ -2,12 +2,15 @@
 """Write a private HTTPS Compose bundle without starting any services."""
 
 import argparse
+import base64
+import hashlib
 import ipaddress
 import json
 from pathlib import Path
 import re
 import secrets
 import subprocess
+import sys
 
 from render import DEFAULT_DOMAIN, base_domain, render
 
@@ -75,12 +78,43 @@ def project_name(value):
     raise argparse.ArgumentTypeError("Invalid project name.")
 
 
-def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False):
+def read_operator(stream):
+    try:
+        raw = stream.read(2049)
+        if len(raw) > 2048:
+            raise ValueError
+        value = json.loads(raw)
+        if not isinstance(value, dict) or set(value) != {"username", "password"}:
+            raise ValueError
+        username, password = value["username"], value["password"]
+        if (not isinstance(username, str) or not re.fullmatch(r"[a-z][a-z0-9._-]{2,63}", username)
+                or username in {"nextlife-local-admin", "nextlife-local-viewer"}
+                or not isinstance(password, str) or not 16 <= len(password) <= 128
+                or any(not 33 <= ord(ch) <= 126 for ch in password)
+                or not all(re.search(pattern, password) for pattern in (r"[A-Z]", r"[a-z]", r"[0-9]", r"[^a-zA-Z0-9]"))
+                or username in password.lower()):
+            raise ValueError
+    except (ValueError, UnicodeError):
+        raise ValueError("Invalid initial operator credentials.") from None
+    salt = secrets.token_bytes(16)
+    iterations = 600_000
+    key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    return username, {"type": "password", "temporary": False,
+                      "credentialData": json.dumps({"algorithm": "pbkdf2-sha256", "hashIterations": iterations,
+                                                    "additionalParameters": {}}),
+                      "secretData": json.dumps({"value": base64.b64encode(key).decode(),
+                                                "salt": base64.b64encode(salt).decode(),
+                                                "additionalParameters": {}})}
+
+
+def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False, operator=None):
     project_name(project)
     if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or not domain.endswith(".test")):
         raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
     if stage1 and (not project.startswith("test-nextlife-session-") or subnet is None):
         raise ValueError("Stage 1 requires a fresh named loopback test project and explicit test subnet.")
+    if operator is not None and not stage1:
+        raise ValueError("Initial operator enrollment is limited to a fresh Stage 1 test.")
     plan = render(domain)
     check_certificate(certificate, key, plan["proxy"]["tlsHostnames"])
     compose = (HERE / "compose.yaml").read_text(encoding="utf-8")
@@ -136,6 +170,15 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
             "username": "service-account-nextrole-service", "enabled": True,
             "serviceAccountClientId": "nextrole-service",
             "clientRoles": {"realm-management": ["view-realm", "view-clients", "view-users"]},
+        })
+    if operator is not None:
+        username, credential = operator
+        realm["users"].append({
+            "username": username, "enabled": True, "emailVerified": True,
+            "firstName": "Local", "lastName": "Operator",
+            "email": f"{username}@example.invalid",
+            "realmRoles": ["nextid.view", "nextrole.view", "nextlog.audit.view"],
+            "credentials": [credential],
         })
     runtime = {
         **plan["portal"],
@@ -194,9 +237,13 @@ def main():
     parser.add_argument("--project", default="hc-nextlife-domain",
                         type=project_name)
     parser.add_argument("--stage1", action="store_true")
+    parser.add_argument("--operator-stdin", action="store_true", help="test-only initial operator JSON on stdin")
     args = parser.parse_args()
     try:
-        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project, args.stage1)
+        if args.operator_stdin and not args.stage1:
+            raise ValueError("Operator enrollment requires --stage1.")
+        operator = read_operator(sys.stdin) if args.operator_stdin else None
+        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project, args.stage1, operator)
     except subprocess.CalledProcessError:
         parser.exit(1, "OpenSSL could not validate the supplied TLS files. See README.\n")
     except (ValueError, OSError) as err:
