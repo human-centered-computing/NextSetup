@@ -68,7 +68,26 @@ function buildAISetupCommand(context = {}) {
     "At the end, show verified work, the prioritized next actions, blockers and any approvals needed. Never ask me to paste passwords, tokens, private setup links or raw logs."
   ].join("\n");
 }
+function buildLocalHttpsCommand(locale) {
+  const supported = new Set(["en", "tr", "de", "ar", "ku", "es", "zh-CN", "ja"]);
+  const language = supported.has(locale) ? locale : "en";
+  const guide = "https://github.com/human-centered-computing/nexthumanai/blob/main/Modules/NextSetup/README.md";
+  return language === "tr" ? [
+    "NextHome: Bu bilgisayardaki NextLife yerel HTTPS sorununu teşhis et.",
+    "NextSetup rehberi: " + guide,
+    "İşletim sistemini, tarayıcıyı ve hata kodunu yalnızca eksikse sor. Önce Docker servisini ve 80/443 portlarını, adresin bu bilgisayara çözümlenmesini, sertifikanın alan adı, geçerlilik ve güven durumunu salt okunur olarak ayrı ayrı denetle.",
+    "Değişiklik gerekiyorsa tam olarak neyin değişeceğini ve nasıl geri alınacağını göster; onayımı almadan uygulama. Yalnız doğrulanmış yerel sertifikayı kullan. HTTPS doğrulamasını kapatma, canlı DNS'e veya uzak sistemlere dokunma.",
+    "Bu bilgisayara erişimin yoksa güvenli adımları ver. Onarım sonrası hem NextLife hem NextID'yi tarayıcıda doğrula; test etmediğin şeyi başarılı gösterme. Parola, özel anahtar, oturum bağlantısı veya ham kayıt isteme."
+  ].join("\n") : [
+    "NextHome: Diagnose NextLife's local HTTPS problem on this computer. Reply in language: " + language,
+    "NextSetup guide: " + guide,
+    "Ask for the OS, browser and error code only if missing. First check Docker, ports 80/443, loopback host resolution, and certificate names, expiry and trust separately, read-only.",
+    "Before changing anything show the exact scope and undo steps and obtain my approval. Trust only the verified local certificate; do not disable TLS checks, change public DNS or act on remote systems.",
+    "If you cannot access this computer, give safe supported steps. Verify both NextLife and NextID in the browser after any repair. Never ask for passwords, private keys, private setup links or raw logs."
+  ].join("\n");
+}
 if (typeof module === "object" && module.exports) {
   module.exports = buildSetupSummary;
   module.exports.buildAISetupCommand = buildAISetupCommand;
+  module.exports.buildLocalHttpsCommand = buildLocalHttpsCommand;
 }

@@ -43,6 +43,23 @@ el("handoff-copy").onclick=async()=>{
   catch{ output.focus(); output.select(); handoffCopyStatus=4; }
   translate();
 };
+const httpsHelpLabels={
+ en:["Local HTTPS help","If you see a certificate warning, copy these instructions into NextHome or your AI.","Copy the NextHome instructions"],
+ tr:["Yerel HTTPS yardımı","Sertifika uyarısı görürseniz bu yönergeyi NextHome'a veya kendi yapay zekânıza yapıştırın.","NextHome yönergesini kopyala"],
+ de:["Hilfe zu lokalem HTTPS","Bei einer Zertifikatswarnung diese Anleitung in NextHome oder Ihre KI einfügen.","NextHome-Anleitung kopieren"],
+ ar:["مساعدة HTTPS المحلية","عند ظهور تحذير الشهادة، الصق التعليمات في NextHome أو في مساعدك.","نسخ تعليمات NextHome"],
+ ku:["Alîkariya HTTPS ya herêmî","Ger hişyariya sertîfîkayê hebe, rêwerzê li NextHome an AI-ya xwe bizeliqîne.","Rêwerza NextHome kopî bike"],
+ es:["Ayuda con HTTPS local","Si aparece un aviso de certificado, pega las instrucciones en NextHome o en tu IA.","Copiar instrucciones de NextHome"],
+ "zh-CN":["本地 HTTPS 帮助","若出现证书警告，请将说明粘贴到 NextHome 或自己的 AI。","复制 NextHome 说明"],
+ ja:["ローカル HTTPS のヘルプ","証明書の警告が出たら、手順を NextHome または自分の AI に貼り付けてください。","NextHome の手順をコピー"]
+};
+el("https-help-copy").onclick=async()=>{
+  const output=el("https-help-output");
+  output.value=buildLocalHttpsCommand(language()); output.hidden=false;
+  const words=handoffLabels[language()]||handoffLabels.en;
+  try{await navigator.clipboard.writeText(output.value);el("https-help-status").textContent=words[3];}
+  catch{output.focus();output.select();el("https-help-status").textContent=words[4];}
+};
 const countryLabels={en:"Country",tr:"Ülke",de:"Land",ar:"البلد",ku:"Welat",es:"País","zh-CN":"国家",ja:"国"};
 const org = () => document.querySelector("input[name=institution]:checked")?.value;
 const language = () => el("language").value;
@@ -221,6 +238,8 @@ function notice(index){currentNotice=index;translate();}
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
   const help=setupGuidance[lang]||setupGuidance.en;
+  ["https-help-title","https-help-note","https-help-copy"].forEach((id,i)=>{el(id).textContent=(httpsHelpLabels[lang]||httpsHelpLabels.en)[i];});
+  if (!el("https-help-output").hidden) el("https-help-output").value=buildLocalHttpsCommand(lang);
   const handoff=handoffLabels[lang]||handoffLabels.en;
   ["handoff-title","handoff-help","handoff-copy"].forEach((id,index)=>{el(id).textContent=handoff[index];});
   el("handoff-status").textContent=handoffCopyStatus?handoff[handoffCopyStatus]:"";
