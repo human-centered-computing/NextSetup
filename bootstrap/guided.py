@@ -15,7 +15,7 @@ from session import ROOT, Handler, command, environment, require_local_docker
 from stage_gate import StageGate
 from install_progress import InstallProgress
 from pilot_browser import available as browser_available, open_pilot
-from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog
+from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog, public_catalog_snapshot
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
 from prepare import prepare, private_network, read_operator
@@ -178,7 +178,9 @@ def main():
         server.review = "pending"
         server.open_pilot = lambda: open_pilot(cert, directory, command, env, pilot_domain)
         server.pilot_host = lambda: f"nextlife.{pilot_domain}"
-        server.catalog_file = args.test_catalog or ROOT / "bootstrap" / "catalog.json"
+        server.catalog_file = args.test_catalog or public_catalog_snapshot(
+            directory / "catalog.json", ROOT / "bootstrap" / "catalog.json"
+        )
         server.report = directory / "error-report.json"
         server.secret = secrets.token_urlsafe(32)
         print(f"Private local wizard: http://127.0.0.1:{server.server_port}/#{server.secret}", flush=True)

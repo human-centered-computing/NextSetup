@@ -24,7 +24,7 @@ Bu adımda yalnız herkese açık tanıtım ve statik dosyaları açılır. `/ho
 
 ## Paketli kurum kataloğu
 
-Kurum listesinin kaynağı NextConfig ana dalındaki `NextCatalog/index.json`, `countries.json` ve her ülkenin sekiz dildeki katalog dosyalarıdır. NextConfig’te onaylı liste değiştiğinde `python3 scripts/export-setup-catalog.py --with-countries` çalıştırılır, yalnız yayımlanması onaylanan katalog bilgilerini içeren çıktı buradaki `bootstrap/catalog.json` dosyasına alınır ve yeni NextSetup sürümüyle yayımlanır. Yükleyici diline göre ülke adları, kurum adları ve açıklamaları güncellenir. Dil değişince seçili ülke değişmez; ilk ülke Türkiye’dir. NextLife Default herhangi bir ülkeye bağlı değildir. Kurulum sırasında GitHub’a katalog isteği yapılmaz. Kurum yapılandırmaları ve test profilleri bu pakete eklenmez.
+Kurum listesi kurucu açılırken açık [NextCatalog paketinden](https://github.com/human-centered-computing/NextCatalog/blob/main/setup-catalog.json) okunur. Geçerli bir yanıt alınamazsa paketli kopya kullanılır. NextConfig erişimi gerekmez. Katalog kurum bilgilerini listeler; kurulum izni vermez.
 
 ### Son adım: yerel tarayıcı kontrolü
 

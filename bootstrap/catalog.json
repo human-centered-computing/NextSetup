@@ -2,6 +2,44 @@
   "schemaVersion": 2,
   "profiles": [
     {
+      "domain": "hacettepe.edu.tr",
+      "translations": {
+        "ar": {
+          "name": "جامعة حاجت تبه",
+          "description": "ملف إعداد مرجعي لـ جامعة حاجت تبه."
+        },
+        "de": {
+          "name": "Hacettepe-Universität",
+          "description": "Beispielkonfiguration für Hacettepe-Universität."
+        },
+        "en": {
+          "name": "Hacettepe University",
+          "description": "Reference configuration profile for Hacettepe University."
+        },
+        "es": {
+          "name": "Universidad Hacettepe",
+          "description": "Perfil de configuración de referencia para Universidad Hacettepe."
+        },
+        "ja": {
+          "name": "ハジェテペ大学",
+          "description": "ハジェテペ大学向けの参考設定プロファイル。"
+        },
+        "ku": {
+          "name": "Zanîngeha Hacettepeyê",
+          "description": "Profîla mîhengên nimûne ji bo Zanîngeha Hacettepeyê."
+        },
+        "tr": {
+          "name": "Hacettepe Üniversitesi",
+          "description": "Hacettepe Üniversitesi için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "哈杰泰佩大学",
+          "description": "哈杰泰佩大学的参考配置。"
+        }
+      },
+      "country": "tr"
+    },
+    {
       "domain": "harran.edu.tr",
       "translations": {
         "ar": {
@@ -111,6 +149,44 @@
         "zh-CN": {
           "name": "尚勒乌尔法大都会市政府",
           "description": "面向尚勒乌尔法大都会市政府的参考配置。"
+        }
+      },
+      "country": "tr"
+    },
+    {
+      "domain": "siverek.bel.tr",
+      "translations": {
+        "ar": {
+          "name": "بلدية سيفريك",
+          "description": "ملف إعداد مرجعي لـ بلدية سيفريك."
+        },
+        "de": {
+          "name": "Stadtverwaltung Siverek",
+          "description": "Beispielkonfiguration für Stadtverwaltung Siverek."
+        },
+        "en": {
+          "name": "Siverek Municipality",
+          "description": "Reference configuration profile for Siverek Municipality."
+        },
+        "es": {
+          "name": "Municipio de Siverek",
+          "description": "Perfil de configuración de referencia para Municipio de Siverek."
+        },
+        "ja": {
+          "name": "シヴェレク市役所",
+          "description": "シヴェレク市役所向けの参考設定プロファイル。"
+        },
+        "ku": {
+          "name": "Şaredariya Sêwregê",
+          "description": "Profîla mîhengên nimûne ji bo Şaredariya Sêwregê."
+        },
+        "tr": {
+          "name": "Siverek Belediyesi",
+          "description": "Siverek Belediyesi için örnek yapılandırma profili."
+        },
+        "zh-CN": {
+          "name": "锡韦雷克市政府",
+          "description": "锡韦雷克市政府的参考配置。"
         }
       },
       "country": "tr"

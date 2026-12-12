@@ -1,8 +1,10 @@
-"""Validate the public-safe catalog bundled at NextSetup release time."""
+"""Fetch and validate the public NextCatalog institution directory."""
 import json
 import re
+from urllib.request import urlopen
 
-REPOSITORY = "/repos/human-centered-computing/nextconfig/contents"
+PUBLIC_CATALOG_URL = "https://raw.githubusercontent.com/human-centered-computing/NextCatalog/main/setup-catalog.json"
+MAX_CATALOG_BYTES = 65_536
 DEFAULT_DOMAIN = "muratdelen.com"
 LOCALES = frozenset(("en", "tr", "de", "ar", "ku", "es", "zh-CN", "ja"))
 DOMAIN = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}\Z")
@@ -18,8 +20,12 @@ def profiles_from_entries(entries):
 
 def load_catalog(path):
     with path.open("rb") as source:
-        raw = source.read(65_537)
-    if len(raw) > 65_536:
+        raw = source.read(MAX_CATALOG_BYTES + 1)
+    return parse_catalog(raw)
+
+
+def parse_catalog(raw):
+    if len(raw) > MAX_CATALOG_BYTES:
         raise ValueError("CATALOG_UNAVAILABLE")
     value = json.loads(raw)
     if not isinstance(value, dict):
@@ -69,6 +75,23 @@ def load_catalog(path):
                     raise ValueError("CATALOG_UNAVAILABLE")
         result[domain] = item
     return default_country, countries, [result[domain] for domain in sorted(result)]
+
+
+
+def public_catalog_snapshot(destination, bundled, *, opener=urlopen):
+    """Use a validated public snapshot for this session, or the bundled copy."""
+    try:
+        with opener(PUBLIC_CATALOG_URL, timeout=3) as response:
+            if response.geturl() != PUBLIC_CATALOG_URL:
+                raise ValueError("CATALOG_UNAVAILABLE")
+            raw = response.read(MAX_CATALOG_BYTES + 1)
+        if json.loads(raw).get("schemaVersion") != 2:
+            raise ValueError("CATALOG_UNAVAILABLE")
+        parse_catalog(raw)
+        destination.write_bytes(raw)
+    except (OSError, ValueError, AttributeError):
+        return bundled
+    return destination
 
 
 def localized_catalog(path, locale):
