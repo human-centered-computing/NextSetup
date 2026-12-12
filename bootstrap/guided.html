@@ -13,6 +13,19 @@
 <p><button id="setup-ai-copy" type="button">Copy the public link for my AI</button> <span id="setup-ai-status" role="status"></span></p>
 <input id="setup-ai-url" aria-label="Public NextHumanAI link" readonly hidden>
 </section>
+<fieldset id="setup-target">
+<legend id="target-title">Where should NextLife run?</legend>
+<label class="profile-option"><input type="radio" name="setup-target" value="local" checked><span id="target-local-title">Install on my computer</span></label>
+<label class="profile-option"><input type="radio" name="setup-target" value="remote"><span id="target-remote-title">Install on a remote server</span></label>
+</fieldset>
+<section id="remote-setup" hidden aria-labelledby="target-remote-heading">
+<h2 id="target-remote-heading">Remote server preparation</h2>
+<p id="target-remote-scope">Remote installation is not available in this release. Nothing will run on your computer or a server from this option.</p>
+<ul><li id="target-remote-access">Verify that you are authorized to use the server and have SSH access.</li>
+<li id="target-remote-docker">Confirm the operating system and Docker Compose availability on the server.</li>
+<li id="target-remote-network">Plan DNS, HTTPS, firewalls and backups before allowing traffic.</li></ul>
+</section>
+<div id="local-setup">
 <fieldset id="profile-options">
 <legend id="profile-legend">Choose a profile</legend>
 <label class="profile-option"><input type="radio" name="install-profile" value="default" checked><span>NextLife Default<small>muratdelen.com</small></span></label>
@@ -27,6 +40,7 @@
 </fieldset>
 <p id="intro">Tanıtım sayfası ilk olarak yerelde çalışır. Daha sonra zorunlu modülleri ayrı onayla kurarsınız. Bu pilot sabit test adreslerini kullanır; DNS veya kurum ayarlarını değiştirmez.</p>
 <button id="next" disabled>Kullanıcı adı ve parola belirle</button>
+</div>
 </section>
 <section id="institution-review" hidden>
 <h2 id="institution-title">Institution profile</h2>

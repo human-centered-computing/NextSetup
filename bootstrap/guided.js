@@ -12,6 +12,17 @@ if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
 let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
 let countries = [], selectedCountry = null, selectedInstitution = null;
+const targetLabels={
+en:["Where should NextLife run?","Install on my computer","Install on a remote server","Remote server preparation","This release cannot install on a remote server. Nothing will start when you choose this option.","Verify that you are authorized to use the server and have SSH access.","Confirm the operating system and Docker Compose on the server.","Plan DNS, HTTPS, firewall rules and backups before allowing traffic."],
+tr:["NextLife nerede çalışsın?","Kendi bilgisayarımda kur","Uzak sunucuda kur","Uzak sunucu hazırlığı","Bu sürüm uzak sunucu kurulumu yapamaz. Bu seçeneği işaretlemek hiçbir işlem başlatmaz.","Sunucuyu kullanmaya yetkili olduğunuzu ve SSH erişiminizi doğrulayın.","Sunucunun işletim sistemini ve Docker Compose’un hazır olduğunu kontrol edin.","Trafiğe açmadan önce DNS, HTTPS, güvenlik duvarı ve yedeklemeyi planlayın."],
+de:["Wo soll NextLife laufen?","Auf meinem Computer installieren","Auf einem entfernten Server installieren","Server vorbereiten","Diese Version kann nicht auf einem entfernten Server installieren. Die Auswahl startet nichts.","Berechtigung und SSH-Zugang zum Server prüfen.","Betriebssystem und Docker Compose auf dem Server prüfen.","DNS, HTTPS, Firewall und Backups vor Freigabe planen."],
+ar:["أين يجب تشغيل NextLife؟","التثبيت على حاسوبي","التثبيت على خادم بعيد","إعداد الخادم البعيد","لا يدعم هذا الإصدار التثبيت على خادم بعيد. لن يؤدي الاختيار إلى تشغيل أي شيء.","تحقق من صلاحية استخدام الخادم والوصول عبر SSH.","تحقق من نظام التشغيل وتوفر Docker Compose على الخادم.","خطط لإعداد DNS وHTTPS والجدار الناري والنسخ الاحتياطي قبل فتح الخدمة."],
+ku:["NextLife li ku bixebite?","Li ser komputera xwe saz bike","Li ser servereke dûr saz bike","Amadekirina servera dûr","Ev guherto li servera dûr saz nake. Hilbijartin tiştek dest pê nake.","Destûra serverê û gihîştina SSH kontrol bike.","Pergala xebitandinê û Docker Compose li serverê kontrol bike.","Berî vekirina xizmetê DNS, HTTPS, dîwarê ewlehiyê û paşêkirinê plan bike."],
+es:["¿Dónde debe ejecutarse NextLife?","Instalar en mi equipo","Instalar en un servidor remoto","Preparar el servidor remoto","Esta versión no instala en servidores remotos. Al elegir esta opción no se inicia nada.","Compruebe la autorización y el acceso SSH al servidor.","Compruebe el sistema operativo y Docker Compose en el servidor.","Planifique DNS, HTTPS, cortafuegos y copias de seguridad antes de abrir el servicio."],
+"zh-CN":["应在哪里运行 NextLife？","在我的电脑上安装","在远程服务器上安装","准备远程服务器","此版本不支持在远程服务器上安装。选择此选项不会启动任何操作。","确认有权使用服务器并具备 SSH 访问权限。","确认服务器操作系统和 Docker Compose 已就绪。","开放服务前规划 DNS、HTTPS、防火墙规则和备份。"],
+ja:["NextLife をどこで実行しますか？","自分のコンピューターにインストール","リモートサーバーにインストール","リモートサーバーの準備","このバージョンはリモートインストールに対応していません。選択しても何も起動しません。","サーバーの利用権限と SSH アクセスを確認してください。","サーバーの OS と Docker Compose を確認してください。","公開する前に DNS、HTTPS、ファイアウォール、バックアップを計画してください。"]
+};
+const installTarget=()=>document.querySelector("input[name=setup-target]:checked")?.value;
 const countryLabels={en:"Country",tr:"Ülke",de:"Land",ar:"البلد",ku:"Welat",es:"País","zh-CN":"国家",ja:"国"};
 const org = () => document.querySelector("input[name=institution]:checked")?.value;
 const language = () => el("language").value;
@@ -19,10 +30,13 @@ const orgWords = () => organizationLabels[language()] || organizationLabels.en;
 const normalize = text => text.toLocaleLowerCase("tr").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
 const actions = () => institutionActions[language()] || institutionActions.en;
 function syncProfile(){
+  const remote=installTarget()==="remote";
+  el("remote-setup").hidden=!remote;
+  el("local-setup").hidden=remote;
   const other=pick()==="organizations";
   el("organizations").hidden=!other;
   el("default-domain").hidden=other;
-  el("next").disabled=!paired || (other ? !org() : pick()!=="default");
+  el("next").disabled=remote || !paired || (other ? !org() : pick()!=="default");
   el("next").textContent=other ? actions()[1] : guidedLocales[language()][1];
 }
 function renderCountries(defaultCountry){
@@ -149,6 +163,7 @@ async function loadCatalog(){
     if(request===catalogRequest){catalogState="failed";renderList();}
   }
 }
+el("setup-target").addEventListener("change",syncProfile);
 el("profile-options").addEventListener("change",event=>{
   if(event.target.name==="institution")selectedInstitution=event.target.value;
   syncProfile();
@@ -169,6 +184,7 @@ function notice(index){currentNotice=index;translate();}
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
   const help=setupGuidance[lang]||setupGuidance.en;
+  ["target-title","target-local-title","target-remote-title","target-remote-heading","target-remote-scope","target-remote-access","target-remote-docker","target-remote-network"].forEach((id,index)=>{el(id).textContent=(targetLabels[lang]||targetLabels.en)[index];});
   ["setup-path-title","setup-self-title","setup-self-help","setup-ai-link","setup-ai-help"].forEach((id,index)=>{el(id).textContent=help[index];});
   el("setup-ai-copy").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
   el("setup-ai-status").textContent=aiCopyState?(aiCopyLabels[lang]||aiCopyLabels.en)[aiCopyState]:"";
@@ -216,7 +232,7 @@ const previewAddressNotes={
 const domainInput=el("domain");
 const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com";
 el("next").onclick=()=>{
-  if(!paired) return;
+  if(!paired || installTarget()!=="local") return;
   if(pick()==="organizations" && org()) {
     reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;checkInstitution(reviewedDomain);return;
   }
