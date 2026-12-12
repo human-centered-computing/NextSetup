@@ -12,6 +12,30 @@ if (pairingPattern.test(candidate)) history.replaceState(null,"","/");
 const pick = () => document.querySelector("input[name=install-profile]:checked")?.value;
 let institutions = [], catalogState = "idle", catalogLocale = null, catalogRequest = 0, reviewedDomain = null;
 let countries = [], selectedCountry = null, selectedInstitution = null;
+const draftKey="nextsetup-guided-draft-v1";
+const domainPattern=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
+function saveDraft(page){
+  if(!paired)return;
+  try{
+    const domain=el("domain").value.trim().toLowerCase();
+    sessionStorage.setItem(draftKey,JSON.stringify({page,language:language(),target:installTarget(),profile:pick(),
+      country:selectedCountry,institution:selectedInstitution,domain:domainPattern.test(domain)?domain:""}));
+  }catch{}
+}
+function restoreDraft(){
+  if(!paired || candidate)return null;
+  try {
+    const draft=JSON.parse(sessionStorage.getItem(draftKey));
+    if(!draft)return null;
+    if(Object.hasOwn(guidedLocales,draft.language))el("language").value=draft.language;
+    if(["local","remote"].includes(draft.target))document.querySelector('input[name="setup-target"][value="'+draft.target+'"]').checked=true;
+    if(["default","organizations"].includes(draft.profile))document.querySelector('input[name="install-profile"][value="'+draft.profile+'"]').checked=true;
+    if(typeof draft.country==="string"&&/^[a-z]{2}$/.test(draft.country))selectedCountry=draft.country;
+    if(typeof draft.institution==="string"&&domainPattern.test(draft.institution))selectedInstitution=draft.institution;
+    if(typeof draft.domain==="string"&&domainPattern.test(draft.domain))el("domain").value=draft.domain;
+    return draft;
+  }catch{return null;}
+}
 const targetLabels={
 en:["Where should NextLife run?","Install on my computer","Install on a remote server","Remote server preparation","This release cannot install on a remote server. Nothing will start when you choose this option.","Verify that you are authorized to use the server and have SSH access.","Confirm the operating system and Docker Compose on the server.","Plan DNS, HTTPS, firewall rules and backups before allowing traffic."],
 tr:["NextLife nerede çalışsın?","Kendi bilgisayarımda kur","Uzak sunucuda kur","Uzak sunucu hazırlığı","Bu sürüm uzak sunucu kurulumu yapamaz. Bu seçeneği işaretlemek hiçbir işlem başlatmaz.","Sunucuyu kullanmaya yetkili olduğunuzu ve SSH erişiminizi doğrulayın.","Sunucunun işletim sistemini ve Docker Compose’un hazır olduğunu kontrol edin.","Trafiğe açmadan önce DNS, HTTPS, güvenlik duvarı ve yedeklemeyi planlayın."],
@@ -36,7 +60,7 @@ const handoffLabels={
 let lastInstallState="waiting", handoffCopyStatus=0;
 el("handoff-copy").onclick=async()=>{
   const profile=pick()==="default"?"default":org()||reviewedDomain;
-  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview),null,2);
+  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview,harranSourceState),null,2);
   const output=el("handoff-output");
   output.value=summary; output.hidden=false;
   try{ await navigator.clipboard.writeText(summary); handoffCopyStatus=3; }
@@ -44,14 +68,14 @@ el("handoff-copy").onclick=async()=>{
   translate();
 };
 const httpsHelpLabels={
- en:["Local HTTPS help","If you see a certificate warning, copy these instructions into NextHome or your AI.","Copy the NextHome instructions"],
- tr:["Yerel HTTPS yardımı","Sertifika uyarısı görürseniz bu yönergeyi NextHome'a veya kendi yapay zekânıza yapıştırın.","NextHome yönergesini kopyala"],
- de:["Hilfe zu lokalem HTTPS","Bei einer Zertifikatswarnung diese Anleitung in NextHome oder Ihre KI einfügen.","NextHome-Anleitung kopieren"],
- ar:["مساعدة HTTPS المحلية","عند ظهور تحذير الشهادة، الصق التعليمات في NextHome أو في مساعدك.","نسخ تعليمات NextHome"],
- ku:["Alîkariya HTTPS ya herêmî","Ger hişyariya sertîfîkayê hebe, rêwerzê li NextHome an AI-ya xwe bizeliqîne.","Rêwerza NextHome kopî bike"],
- es:["Ayuda con HTTPS local","Si aparece un aviso de certificado, pega las instrucciones en NextHome o en tu IA.","Copiar instrucciones de NextHome"],
- "zh-CN":["本地 HTTPS 帮助","若出现证书警告，请将说明粘贴到 NextHome 或自己的 AI。","复制 NextHome 说明"],
- ja:["ローカル HTTPS のヘルプ","証明書の警告が出たら、手順を NextHome または自分の AI に貼り付けてください。","NextHome の手順をコピー"]
+ en:["Local HTTPS help","If you see a certificate warning, paste these instructions into your AI assistant.","Copy the HTTPS help command"],
+ tr:["Yerel HTTPS yardımı","Sertifika uyarısı görürseniz bu yönergeyi Antigravity’ye veya kendi yapay zekânıza yapıştırın.","HTTPS yardım komutunu kopyala"],
+ de:["Hilfe zu lokalem HTTPS","Bei einer Zertifikatswarnung diese Anleitung in Ihren KI-Assistenten einfügen.","HTTPS-Hilfe kopieren"],
+ ar:["مساعدة HTTPS المحلية","عند ظهور تحذير الشهادة، الصق التعليمات في مساعدك.","نسخ تعليمات HTTPS"],
+ ku:["Alîkariya HTTPS ya herêmî","Ger hişyariya sertîfîkayê hebe, rêwerzê li AI-ya xwe bizeliqîne.","Rêwerza HTTPS kopî bike"],
+ es:["Ayuda con HTTPS local","Si aparece un aviso de certificado, pega las instrucciones en tu asistente de IA.","Copiar ayuda para HTTPS"],
+ "zh-CN":["本地 HTTPS 帮助","若出现证书警告，请将说明粘贴到自己的 AI。","复制 HTTPS 说明"],
+ ja:["ローカル HTTPS のヘルプ","証明書の警告が出たら、手順を 自分の AI に貼り付けてください。","HTTPS の手順をコピー"]
 };
 el("https-help-copy").onclick=async()=>{
   const output=el("https-help-output");
@@ -135,7 +159,7 @@ function refreshAICommand(){
   const publicInstitution=other && institutions.find(row=>row.domain===org())?.domain;
   const updated=buildAISetupCommand({target:installTarget(),language:language(),profile:other?"institution":"default",
     country:other && countries.some(row=>row.id===selectedCountry)?selectedCountry:null,
-    publicInstitution,customDomainChosen:el("domain").value.trim().length>0});
+    publicInstitution,step:currentStep,state:other&&publicInstitution==="harran.edu.tr"&&harranSourceState!=="waiting"?harranSourceState:lastInstallState,customDomainChosen:el("domain").value.trim().length>0});
   if(updated!==currentAICommand) {
     currentAICommand=updated;
     const field=el("setup-ai-url");
@@ -144,7 +168,7 @@ function refreshAICommand(){
     el("setup-ai-status").textContent="";
   }
 }
-el("domain").addEventListener("input",refreshAICommand);
+el("domain").addEventListener("input",()=>{refreshAICommand();saveDraft("profile");});
 el("setup-ai-copy").onclick=async()=>{
   refreshAICommand();
   const command=currentAICommand;
@@ -165,34 +189,39 @@ const institutionNextHelp={
 };
 let lastReadiness=null, harranSourceState="waiting", harranSourceEnabled=false;
 const harranSourceLabels={
- en:{ready:"Development only: start fresh local Harran services from reviewed code. Existing services are not replaced.",start:"Start local Harran source test",monitor:"Open NextMonitor",running:"Preparing and testing local services…",port_occupied:"An existing service is using local port 80 or 443. Nothing was replaced.",local_hosts_required:"Point the Harran portal and identity names to this computer, then restart the wizard.",browser_review_pending:"Core services responded. Now verify sign-in and NextMonitor in your browser.",failed:"The source installation did not complete. Existing services were not replaced."},
- tr:{ready:"Yalnızca geliştirme: incelenmiş kaynak koddan temiz Harran kurulumu. Mevcut servisler değiştirilmez.",start:"Yerel Harran kaynak denemesini başlat",monitor:"NextMonitor’u aç",running:"Yerel servisler hazırlanıyor ve doğrulanıyor…",port_occupied:"Yerel 80 veya 443 portu kullanımda. Mevcut servis değiştirilmedi.",local_hosts_required:"Harran portal ve giriş adreslerini bu bilgisayara eşleyip sihirbazı yeniden başlatın.",browser_review_pending:"Çekirdek servisler yanıt verdi. Tarayıcıda girişi ve NextMonitor’u doğrulayın.",failed:"Kaynak kurulumu tamamlanmadı. Mevcut servisler değiştirilmedi."}
+ en:{ready:"Development only: start fresh local Harran services from reviewed code. Existing services are not replaced.",start:"Set username and password",monitor:"Open NextMonitor",running:"Preparing and testing local services…",port_occupied:"An existing service is using local port 80 or 443. Nothing was replaced.",local_hosts_required:"Point the Harran portal and identity names to this computer, then restart the wizard.",browser_review_pending:"Core services responded. Now verify sign-in and NextMonitor in your browser.",failed:"The source installation did not complete. Existing services were not replaced."},
+ tr:{ready:"Yalnızca geliştirme: incelenmiş kaynak koddan temiz Harran kurulumu. Mevcut servisler değiştirilmez.",start:"Kullanıcı adı ve parola belirle",monitor:"NextMonitor’u aç",running:"Yerel servisler hazırlanıyor ve doğrulanıyor…",port_occupied:"Yerel 80 veya 443 portu kullanımda. Mevcut servis değiştirilmedi.",local_hosts_required:"Harran portal ve giriş adreslerini bu bilgisayara eşleyip sihirbazı yeniden başlatın.",browser_review_pending:"Çekirdek servisler yanıt verdi. Tarayıcıda girişi ve NextMonitor’u doğrulayın.",failed:"Kaynak kurulumu tamamlanmadı. Mevcut servisler değiştirilmedi."}
 };
 function renderHarranSource(){
  const words=harranSourceLabels[language()]||harranSourceLabels.en;
  const active=harranSourceEnabled&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
- el("harran-source-start").hidden=!active;
+ el("harran-source-start").hidden=!active||harranSourceState!=="waiting";
+ el("institution-back").disabled=harranSourceState==="running";
  el("harran-source-start").disabled=harranSourceState!=="waiting";
  el("harran-source-start").textContent=words.start;
  el("harran-source-status").textContent=active?(words[harranSourceState]||words.ready):"";
  el("harran-source-monitor").hidden=!active||harranSourceState!=="browser_review_pending";
  el("harran-source-monitor").textContent=words.monitor;
 }
-el("harran-source-start").onclick=async()=>{
- if(!harranSourceEnabled||reviewedDomain!=="harran.edu.tr"||installTarget()!=="local"||harranSourceState!=="waiting")return;
- harranSourceState="running";renderHarranSource();
- try{
-  await json("/api/start-harran-source",{profile:"harran.edu.tr",approved:true});
-  const poll=async()=>{
-   try{
-    const result=await json("/api/institution-preflight?profile=harran.edu.tr");
-    harranSourceState=result.harranSourceState||"failed";renderHarranSource();
-    if(harranSourceState==="running")setTimeout(poll,3000);
-   }catch{harranSourceState="failed";renderHarranSource();}
-  };
-  setTimeout(poll,3000);
- }catch{harranSourceState="failed";renderHarranSource();}
+const harranSelected=()=>pick()==="organizations"&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
+function openCredentials(host){
+ el("chosen-domain").textContent=host;
+ el("profile").hidden=true;el("institution-review").hidden=true;
+ el("credentials").hidden=false;saveDraft("credentials");step(1);el("username").focus();
+}
+el("harran-source-start").onclick=()=>{
+ if(harranSourceEnabled&&harranSelected()&&harranSourceState==="waiting")openCredentials("nextlife.harran.edu.tr");
 };
+function pollHarranSource(){
+ const poll=async()=>{
+  try{
+   const result=await json("/api/institution-preflight?profile=harran.edu.tr");
+   harranSourceState=result.harranSourceState||"failed";renderHarranSource();refreshAICommand();
+   if(harranSourceState==="running")setTimeout(poll,3000);
+  }catch{harranSourceState="failed";renderHarranSource();refreshAICommand();}
+ };
+ setTimeout(poll,3000);
+}
 function renderInstitutionReadiness(){
   renderHarranSource();
   if(!lastReadiness)return;
@@ -221,7 +250,7 @@ const readinessMessages = {
   }
 };
 let readinessRequest=0;
-async function checkInstitution(profile){
+async function checkInstitution(profile,advance=false){
   const request=++readinessRequest;
   const show = key => {
     if(request===readinessRequest && profile===reviewedDomain) {
@@ -236,6 +265,9 @@ async function checkInstitution(profile){
       harranSourceEnabled=result.canStart===true&&result.readiness==="LOCAL_SOURCE_PREVIEW";
       harranSourceState=result.harranSourceState||"waiting";
       show(result.readiness);
+      if(advance&&harranSourceEnabled&&profile==="harran.edu.tr"&&harranSourceState==="waiting"&&installTarget()==="local"){
+        openCredentials("nextlife.harran.edu.tr");
+      }
     }
   }
   catch { show("NEXTCONFIG_UNAVAILABLE"); }
@@ -254,17 +286,19 @@ async function loadCatalog(){
     if(request===catalogRequest){catalogState="failed";renderList();}
   }
 }
-el("setup-target").addEventListener("change",syncProfile);
+el("setup-target").addEventListener("change",()=>{
+ syncProfile();el("https-local-help").hidden=installTarget()!=="local";saveDraft("profile");
+});
 el("profile-options").addEventListener("change",event=>{
   if(event.target.name==="institution")selectedInstitution=event.target.value;
-  syncProfile();
+  syncProfile();saveDraft("profile");
   if(event.target.name==="install-profile"&&pick()==="organizations")loadCatalog();
 });
 el("country").addEventListener("change",()=>{
   selectedCountry=el("country").value;
   selectedInstitution=null;
   el("organization-search").value="";
-  renderList();
+  renderList();saveDraft("profile");
 });
 el("organization-search").addEventListener("input",()=>renderList());
 const headers = {Authorization:"Bearer "+token};
@@ -272,8 +306,19 @@ let progressing = false, landingTab = null;
 const labelIds=["language-label","next","username-label","password-label","repeat-label","suggest","start","landing-link","yes","no","backup-label"];
 let currentStep=0, currentNotice=null;
 function notice(index){currentNotice=index;translate();}
+const remoteLabels={
+ en:["Remote Linux installation","Run NextLife Default on an authorized Linux server over SSH. This wizard does not connect to your server. Remote Harran installation has not been verified.","Open Linux installation guide ↗"],
+ tr:["Uzak Linux sunucusuna kurulum","NextLife Default’u erişim yetkiniz olan bir Linux sunucusunda SSH üzerinden kurabilirsiniz. Bu sihirbaz sunucuya bağlanmaz. Harran’ın uzak kurulumu doğrulanmadı.","Linux sunucusu kurulum rehberini aç ↗"],
+ de:["Installation auf einem Linux-Server","NextLife Default über SSH auf einem autorisierten Linux-Server installieren. Dieser Assistent stellt keine Verbindung her. Harran wurde nicht auf einem entfernten Server geprüft.","Linux-Installationsanleitung öffnen ↗"],
+ ar:["التثبيت على خادم Linux","ثبّت NextLife Default عبر SSH على خادم مصرح به. لا يتصل هذا المعالج بالخادم. لم يتم التحقق من تثبيت حران عن بُعد.","افتح دليل تثبيت Linux ↗"],
+ ku:["Sazkirin li servera Linux","NextLife Default bi SSH li servera Linux a destûrdar saz bike. Ev rêber bi serverê ve girê nade. Sazkirina Harran a dûr nehatiye piştrastkirin.","Rêbera sazkirina Linux veke ↗"],
+ es:["Instalación en un servidor Linux","Instala NextLife Default por SSH en un servidor autorizado. Este asistente no se conecta al servidor. La instalación remota de Harran no se ha verificado.","Abrir guía de instalación en Linux ↗"],
+ "zh-CN":["在远程 Linux 服务器上安装","通过 SSH 在获授权的 Linux 服务器上安装 NextLife Default。此向导不会连接服务器。Harran 的远程安装尚未验证。","打开 Linux 安装指南 ↗"],
+ ja:["リモート Linux サーバーへのインストール","許可された Linux サーバーで SSH を使い NextLife Default をインストールします。このウィザードはサーバーに接続しません。Harran のリモートインストールは未検証です。","Linux インストールガイドを開く ↗"]
+};
 function translate(){
   const lang=el("language").value, words=guidedLocales[lang] || guidedLocales.en;
+  el("https-local-help").hidden=installTarget()!=="local";
   const help=setupGuidance[lang]||setupGuidance.en;
   ["https-help-title","https-help-note","https-help-copy"].forEach((id,i)=>{el(id).textContent=(httpsHelpLabels[lang]||httpsHelpLabels.en)[i];});
   if (!el("https-help-output").hidden) el("https-help-output").value=buildLocalHttpsCommand(lang);
@@ -281,16 +326,17 @@ function translate(){
   ["handoff-title","handoff-help","handoff-copy"].forEach((id,index)=>{el(id).textContent=handoff[index];});
   el("handoff-status").textContent=handoffCopyStatus?handoff[handoffCopyStatus]:"";
   ["target-title","target-local-title","target-remote-title","target-remote-heading","target-remote-scope","target-remote-access","target-remote-docker","target-remote-network"].forEach((id,index)=>{el(id).textContent=(targetLabels[lang]||targetLabels.en)[index];});
+  ["target-remote-heading","target-remote-scope","remote-guide"].forEach((id,i)=>{el(id).textContent=(remoteLabels[lang]||remoteLabels.en)[i];});
   ["setup-path-title","setup-self-title","setup-self-help","setup-ai-link","setup-ai-help"].forEach((id,index)=>{el(id).textContent=help[index];});
-  el("setup-ai-copy").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
+  el("setup-ai-copy-label").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
   el("setup-ai-status").textContent=aiCopyState?(aiCopyLabels[lang]||aiCopyLabels.en)[aiCopyState]:"";
   renderInstitutionReadiness();
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   labelIds.forEach((id,i)=>{el(id).textContent=words[i]});
   el("profile-legend").textContent=(guidedProfiles[lang]||guidedProfiles.en)[0];
-  ["organizations-label","search-label","institution-title","institution-note","institution-back"].forEach((id,i)=>{
-    el(id).textContent=orgWords()[[0,1,6,7,8][i]];
+  ["organizations-label","search-label","institution-title","institution-note","institution-back","credentials-back"].forEach((id,i)=>{
+    el(id).textContent=orgWords()[[0,1,6,7,8,8][i]];
   });
   el("organizations-label").textContent=actions()[0];
   el("country-label").textContent=countryLabels[lang]||countryLabels.en;
@@ -305,7 +351,7 @@ function translate(){
   updateStepHeading();
   renderFinalReview();
 }
-el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();};
+el("language").onchange=()=>{translate();if(pick()==="organizations")loadCatalog();saveDraft(!el("credentials").hidden?"credentials":!el("institution-review").hidden?"institution":"profile");};
 function step(number){currentStep=number;translate();}
 async function json(path, body) {
   const response=await fetch(path, body === undefined ? {headers} : {
@@ -330,16 +376,23 @@ const chosenDomain=()=>domainInput.value.trim().toLowerCase() || "muratdelen.com
 el("next").onclick=()=>{
   if(!paired || installTarget()!=="local") return;
   if(pick()==="organizations" && org()) {
-    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;checkInstitution(reviewedDomain);return;
+    reviewedDomain=org();showReview();el("profile").hidden=true;el("institution-review").hidden=false;saveDraft("institution");checkInstitution(reviewedDomain,true);return;
   }
   if(pick()!=="default") return;
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
     domainInput.setCustomValidity("Invalid domain");domainInput.reportValidity();domainInput.setCustomValidity("");return;
   }
-  el("chosen-domain").textContent="nextlife."+chosenDomain();
-  el("profile").hidden=true;el("credentials").hidden=false;step(1);el("username").focus();
+  openCredentials("nextlife."+chosenDomain());
 };
-el("institution-back").onclick=()=>{readinessRequest++;el("institution-review").hidden=true;el("profile").hidden=false;};
+el("institution-back").onclick=()=>{readinessRequest++;el("institution-review").hidden=true;el("profile").hidden=false;saveDraft("profile");};
+el("credentials-back").onclick=()=>{
+ if(progressing)return;
+ el("password").value=el("repeat").value="";
+ el("credentials").hidden=true;
+ el("profile").hidden=harranSelected();
+ el("institution-review").hidden=!harranSelected();
+ saveDraft(harranSelected()?"institution":"profile");step(0);
+};
 const passwordTools = {
   en:["Show password","Hide password","Copy password","Password copied to the clipboard.","Could not copy. Show the password and copy it manually."],
   tr:["Parolayı göster","Parolayı gizle","Parolayı kopyala","Parola panoya kopyalandı.","Kopyalanamadı. Parolayı gösterip elle kopyalayabilirsiniz."],
@@ -414,14 +467,25 @@ el("account").onsubmit=async(event)=>{
   const username=el("username").value, password=el("password").value;
   if (password!==el("repeat").value) {notice(0);return;}
   progressing=true;el("start").disabled=true;
-  reserveLandingTab();
+  const harran=harranSelected();
+  if(!harran)reserveLandingTab();
   try {
-    await json("/api/start",{domain:chosenDomain(),username,password});
+    if(harran){
+      await json("/api/start-harran-source",{profile:"harran.edu.tr",approved:true,username,password});
+    }else{
+      await json("/api/start",{domain:chosenDomain(),username,password});
+    }
     if (el("backup").checked) download(username,password);
     el("password").value=el("repeat").value="";
     copyRequest++;passwordFeedback=null;setPasswordVisible(false);
-    el("credentials").hidden=true;step(2);
-    await poll();
+    el("credentials").hidden=true;
+    if(harran){
+      harranSourceState="running";
+      el("institution-review").hidden=false;
+      step(2);renderHarranSource();pollHarranSource();
+    }else{
+      step(2);await poll();
+    }
   }catch{
     finishLandingTab(false);
     progressing=false;el("start").disabled=false;
@@ -474,10 +538,19 @@ function renderProgress(){
   el("checks-note").textContent=words[17];
   rows(el("checks-list"),["https","identity"].map((key,index)=>[words[15+index],null,coreProgress.checks[key]]));
 }
-async function poll() {
+async function poll(resume=false) {
   try{
-    const {state,progress,review,canOpenPilot,pilotHost}=await json("/api/status");
-    lastInstallState=state;
+    const {state,progress,review,canOpenPilot,pilotHost,harranSourceState:sourceState}=await json("/api/status");
+    if(resume&&state==="waiting"&&sourceState&&sourceState!=="waiting"){
+      document.querySelector('input[name="setup-target"][value="local"]').checked=true;
+      document.querySelector('input[name="install-profile"][value="organizations"]').checked=true;
+      reviewedDomain=selectedInstitution="harran.edu.tr";selectedCountry="tr";
+      harranSourceEnabled=true;harranSourceState=sourceState;progressing=true;
+      el("profile").hidden=true;el("credentials").hidden=true;el("institution-review").hidden=false;
+      showReview();step(2);if(sourceState==="running")pollHarranSource();
+      return state;
+    }
+    lastInstallState=state;refreshAICommand();
     if(progress && (state==="starting_core" || state==="core_verified" || (progress.interrupted && (coreProgress || progress.phase!=="preparing")))){
       coreProgress={...progress,complete:state==="core_verified"};
       if(state==="starting_core"){
@@ -502,6 +575,7 @@ async function poll() {
       step(3);
     }else if(state==="failed"){
       finishLandingTab(false);
+      el("profile").hidden=true;el("credentials").hidden=true;
       step(4); el("errors").hidden=false;
       el("report").textContent=JSON.stringify(await json("/api/report"),null,2);
       notice(6);
@@ -509,7 +583,8 @@ async function poll() {
       finishLandingTab(false);
       notice(7);
     }
-  }catch{notice(8);}
+    return state;
+  }catch{notice(8);return null;}
 }
 async function confirm(opened){
   if (el("approval").hidden) return;
@@ -569,5 +644,20 @@ async function changeReview(path){
 el("open-pilot").onclick=()=>changeReview("/api/open-pilot");
 el("confirm-browser-check").onclick=()=>changeReview("/api/confirm-browser-check");
 
-translate();
-if(paired)poll();
+async function initialize(){
+  const draft=restoreDraft();
+  if(candidate)saveDraft("profile");
+  translate();
+  if(!paired)return;
+  const state=await poll(true);
+  if(pick()==="organizations")await loadCatalog();
+  if(!draft||state!=="waiting"||currentStep!==0||installTarget()!=="local")return;
+  if(pick()==="default"&&draft.page==="credentials"){
+    openCredentials("nextlife."+chosenDomain());
+  }else if(pick()==="organizations"&&org()&&["institution","credentials"].includes(draft.page)){
+    reviewedDomain=org();showReview();
+    el("profile").hidden=true;el("institution-review").hidden=false;
+    await checkInstitution(reviewedDomain,draft.page==="credentials");
+  }
+}
+initialize();

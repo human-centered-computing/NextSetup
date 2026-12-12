@@ -3,27 +3,28 @@
 <main>
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
 <p id="steps-left"></p><h1 id="heading">Installation profile</h1>
-<section id="profile">
-<section aria-labelledby="setup-path-title">
-<h2 id="setup-path-title">How would you like to continue?</h2>
+<aside class="setup-assistance" aria-labelledby="setup-path-title">
+<h2>NextHumanAI</h2><p id="setup-path-title">How would you like to continue?</p>
 <p><strong id="setup-self-title">Continue on my own</strong></p>
 <p id="setup-self-help">Choose a profile below. NextSetup explains what needs to change on this computer before it starts. No modules start without your confirmation.</p>
 <p><a id="setup-ai-link" href="https://github.com/human-centered-computing/nexthumanai/tree/main/Modules/NextSetup" target="_blank" rel="noopener noreferrer">Continue with NextHumanAI ↗</a></p>
 <p id="setup-ai-help">Paste the public NextHumanAI command into your AI. It asks only for missing setup choices. Do not share the private setup link or your password.</p>
-<p><button id="setup-ai-copy" type="button">Copy the NextHumanAI command</button> <span id="setup-ai-status" role="status"></span></p>
+<p><button id="setup-ai-copy" class="assistant-command" type="button"><span aria-hidden="true">🤖</span> <span id="setup-ai-copy-label">Copy the NextHumanAI command</span></button> <span id="setup-ai-status" role="status"></span></p>
 <textarea id="setup-ai-url" aria-label="Public NextHumanAI command" readonly hidden></textarea>
-</section>
+</aside>
+<section id="profile">
 <fieldset id="setup-target">
 <legend id="target-title">Where should NextLife run?</legend>
 <label class="profile-option"><input type="radio" name="setup-target" value="local" checked><span id="target-local-title">Install on my computer</span></label>
 <label class="profile-option"><input type="radio" name="setup-target" value="remote"><span id="target-remote-title">Install on a remote server</span></label>
 </fieldset>
 <section id="remote-setup" hidden aria-labelledby="target-remote-heading">
-<h2 id="target-remote-heading">Remote server preparation</h2>
-<p id="target-remote-scope">Remote installation is not available in this release. Nothing will run on your computer or a server from this option.</p>
+<h2 id="target-remote-heading">Remote Linux installation</h2>
+<p id="target-remote-scope">Run NextLife Default on an authorized Linux server over SSH. This wizard does not connect to your server. Remote Harran installation has not been verified.</p>
 <ul><li id="target-remote-access">Verify that you are authorized to use the server and have SSH access.</li>
 <li id="target-remote-docker">Confirm the operating system and Docker Compose availability on the server.</li>
 <li id="target-remote-network">Plan DNS, HTTPS, firewalls and backups before allowing traffic.</li></ul>
+<p><a id="remote-guide" href="https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/remote-linux.md" target="_blank" rel="noopener noreferrer">Open Linux installation guide ↗</a></p>
 </section>
 <div id="local-setup">
 <fieldset id="profile-options">
@@ -68,6 +69,7 @@
 <p id="local-warning">Bu yalnızca yerel pilot hesabıdır. Ürettiğiniz veya seçtiğiniz parolayı başka hesaplarda kullanmayın.</p>
 <label><input type="checkbox" id="backup"> <span id="backup-label">Kullanıcı adı ve parolayı şifrelenmemiş metin dosyası olarak indir</span></label><br>
 <button id="start">Kurulumu başlat</button>
+<button id="credentials-back" type="button">Back to profiles</button>
 </form>
 </section>
 <section id="approval" hidden>
@@ -94,18 +96,20 @@
 </section>
 <section id="errors" hidden><h2>Error Reports</h2><pre id="report"></pre></section>
 <p id="status" aria-live="polite"></p>
-<section aria-labelledby="https-help-title">
-  <h2 id="https-help-title">Local HTTPS help</h2>
-  <p id="https-help-note">If you see a certificate warning, copy the instructions into NextHome or your AI.</p>
-  <button id="https-help-copy" type="button">Copy the NextHome instructions</button>
+<aside class="setup-support">
+<details id="https-local-help">
+  <summary id="https-help-title">Local HTTPS help</summary>
+  <p id="https-help-note">If you see a certificate warning, copy the instructions into your AI assistant.</p>
+  <button id="https-help-copy" type="button">Copy the HTTPS help command</button>
   <p id="https-help-status" role="status"></p>
   <textarea id="https-help-output" aria-labelledby="https-help-title" readonly hidden></textarea>
-</section>
-<section aria-labelledby="handoff-title">
-<h2 id="handoff-title">Next actions</h2>
+</details>
+<details>
+<summary id="handoff-title">Next actions</summary>
 <p id="handoff-help">Build a summary you can share with your AI. It excludes passwords, private links and raw logs.</p>
 <button id="handoff-copy" type="button">Show and copy next actions</button>
 <p id="handoff-status" role="status"></p>
 <textarea id="handoff-output" aria-labelledby="handoff-title" readonly hidden></textarea>
-</section>
+</details>
+</aside>
 </main></html>

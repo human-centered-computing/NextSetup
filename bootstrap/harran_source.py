@@ -1,12 +1,13 @@
 """Opt-in, pinned Harran development installation. Not an image release."""
 import os
+import json
 from pathlib import Path
 import subprocess
 import sys
 import threading
 
 PROFILE = "harran.edu.tr"
-APPROVED_CONFIG = "3ddea27c707bda4cba27c3a2a1f8071b99a6264d"
+APPROVED_CONFIG = "ffddc4c25b608172f45505832263a8bc4ccffbac"
 APPROVED_ORIGINS = {
     "https://github.com/human-centered-computing/nextconfig.git",
     "git@github.com:human-centered-computing/nextconfig.git",
@@ -35,10 +36,11 @@ class HarranSource:
                 or not self.design.is_dir()):
             raise ValueError("A fresh, reviewed Harran source checkout is required")
 
-    def start(self):
+    def start(self, credentials=None):
         with self.lock:
             if self.state != "waiting":
                 return False
+            self.credentials = credentials
             self.state = "running"
             threading.Thread(target=self._run, daemon=True).start()
             return True
@@ -53,11 +55,15 @@ class HarranSource:
             self._verify()
             with self.evidence.parent.joinpath("harran-source.log").open("wb") as log:
                 os.chmod(log.name, 0o600)
+                credentials = self.credentials
+                self.credentials = None
                 done = subprocess.run(
                     [sys.executable, "-I", str(self.config / "scripts/apply-harran-source.py"),
                      "--apply", "--nextdesign", str(self.design), "--output", str(self.evidence),
-                     *(["--reuse-local-tls", str(self.tls)] if self.tls else [])],
-                    cwd=self.config, stdin=subprocess.DEVNULL, stdout=log, stderr=log, timeout=7200,
+                     *(["--reuse-local-tls", str(self.tls)] if self.tls else []),
+                     *(["--operator-stdin"] if credentials else [])],
+                    cwd=self.config, stdout=log, stderr=log, timeout=7200,
+                    **({"input": json.dumps(credentials).encode()} if credentials else {"stdin": subprocess.DEVNULL}),
                     env=getattr(self, "source_environment", None),
                 )
             with self.evidence.parent.joinpath("harran-source.log").open() as log:
@@ -105,8 +111,8 @@ class LazyHarranSource(HarranSource):
             return False
         return self.access_granted
 
-    def start(self):
-        return self.available() and super().start()
+    def start(self, credentials=None):
+        return self.available() and super().start(credentials)
 
     def _run(self):
         try:
@@ -120,6 +126,7 @@ class LazyHarranSource(HarranSource):
                 raise ValueError("Source preparation did not complete")
         except (OSError, ValueError, subprocess.SubprocessError):
             with self.lock:
+                self.credentials = None
                 self.state = "failed"
             return
         # The shell helper's Git settings apply only to its subprocess. The approved
