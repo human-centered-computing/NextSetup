@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/guided.js" defer></script>
+<main>
+<header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
+<h1 id="heading">1. Kurulum profili</h1>
+<section id="profile">
+<h2>NextLife Default</h2>
+<p id="intro">Tanıtım sayfası ilk olarak yerelde çalışır. Daha sonra zorunlu modülleri ayrı onayla kurarsınız. Bu pilot sabit test adreslerini kullanır; DNS veya kurum ayarlarını değiştirmez.</p>
+<button id="next" disabled>Kullanıcı adı ve parola belirle</button>
+</section>
+<section id="credentials" hidden>
+<form id="account">
+<label><span id="username-label">Kullanıcı adı</span> <input id="username" required pattern="[a-z][a-z0-9._\-]{2,63}" autocomplete="username"></label><br>
+<label><span id="password-label">Parola</span> <input id="password" required type="password" minlength="16" maxlength="128" autocomplete="new-password"></label><br>
+<label><span id="repeat-label">Parola teyidi</span> <input id="repeat" required type="password" minlength="16" maxlength="128" autocomplete="new-password"></label><br>
+<button id="suggest" type="button">Güçlü parola öner</button>
+<p id="local-warning">Bu yalnızca yerel pilot hesabıdır. Ürettiğiniz veya seçtiğiniz parolayı başka hesaplarda kullanmayın.</p>
+<label><input type="checkbox" id="backup"> <span id="backup-label">Kullanıcı adı ve parolayı şifrelenmemiş metin dosyası olarak indir</span></label><br>
+<button id="start">Kurulumu başlat</button>
+</form>
+</section>
+<section id="approval" hidden>
+<a id="landing-link" href="http://127.0.0.1:18624/" target="_blank" rel="noopener noreferrer">NextLife tanıtım sayfasını yeni sekmede aç</a>
+<p id="approval-help">Sayfa açıldı mı? Zorunlu modüller yalnızca onaylarsanız başlar.</p>
+<button id="yes">Açıldı, devam et</button><button id="no">Açılmadı, hata bildir</button>
+</section>
+<section id="errors" hidden><h2>Error Reports</h2><pre id="report"></pre></section>
+<p id="status" aria-live="polite"></p>
+</main></html>

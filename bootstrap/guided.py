@@ -1,0 +1,101 @@
+"""Paired, local-only Default pilot. Never exposed by the public planner."""
+import io
+import ipaddress
+import json
+import os
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+from http.server import HTTPServer
+
+from session import ROOT, Handler, command, environment, require_local_docker
+from stage_gate import StageGate
+
+sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
+from prepare import prepare, private_network, read_operator
+
+class GuidedHandler(Handler):
+    def do_GET(self):
+        if not self._host():
+            self.respond(403, {})
+            return
+        assets = {
+            "/": ("guided.html", "text/html; charset=utf-8"),
+            "/guided.js": ("guided.js", "text/javascript; charset=utf-8"),
+            "/guided-locales.js": ("guided-locales.js", "text/javascript; charset=utf-8"),
+            "/guided.css": ("guided.css", "text/css; charset=utf-8"),
+        }
+        if self.path in assets:
+            name, mime = assets[self.path]
+            self.respond(200, (ROOT / "bootstrap" / name).read_bytes(), mime)
+        elif self.path in {"/api/status", "/api/report"} and self._paired():
+            if self.path == "/api/status":
+                self.respond(200, {"state": self.server.gate.state()})
+            elif self.server.report.is_file():
+                self.respond(200, self.server.report.read_bytes())
+            else:
+                self.respond(404, {})
+        else:
+            self.respond(404, {})
+
+    def do_POST(self):
+        origin = f"http://127.0.0.1:{self.server.server_port}"
+        if not self._host() or self.headers.get("Origin") != origin or not self._paired():
+            self.respond(403, {})
+            return
+        if self.path not in {"/api/start", "/api/confirm"}:
+            self.respond(404, {})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
+                raise ValueError
+            raw = self.rfile.read(length).decode("utf-8")
+            if self.path == "/api/start":
+                if self.server.gate.state() != "waiting":
+                    self.respond(409, {})
+                    return
+                status = self.server.gate.start(read_operator(io.StringIO(raw)))
+            else:
+                data = json.loads(raw)
+                if not isinstance(data, dict) or set(data) != {"opened"}:
+                    raise ValueError
+                status = self.server.gate.confirm(data["opened"])
+        except (ValueError, UnicodeError):
+            self.respond(422, {})
+            return
+        self.respond(status, {"state": self.server.gate.state()})
+
+
+def main():
+    env = environment()
+    require_local_docker(env)
+    os.umask(0o077)
+    directory = Path(tempfile.mkdtemp(prefix="nextsetup-guided-"))
+    project = "test-nextlife-session-" + secrets.token_hex(6)
+    cert, key, state = (directory / name for name in ("cert.pem", "key.pem", "state"))
+    def landing():
+        with (directory / "landing.log").open("w") as log:
+            command(["bash", "bootstrap/check-public-landing.sh", "muratdelen.com"], env,
+                    stdout=log, stderr=log, timeout=180)
+    def core(operator):
+        with (directory / "core.log").open("w") as log:
+            command(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                     "-keyout", str(key), "-out", str(cert), "-subj", "/CN=nextlife.example.test",
+                     "-addext", "subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
+                    env, stdout=log, stderr=log, timeout=20)
+            prepare(state, "example.test", cert, key, ipaddress.IPv4Address("127.0.0.1"),
+                    private_network("10.203.244.0/24"), project, True, operator)
+            command(["bash", "scripts/setup.sh", "--profile", "default", "--non-interactive", "--domain",
+                     "example.test", "--test", "--test-project", project, "--state", str(state),
+                     "--ca-file", str(cert)], env, stdout=log, stderr=log, timeout=600)
+    with HTTPServer(("127.0.0.1", 0), GuidedHandler) as server:
+        server.gate = StageGate(landing, core, directory)
+        server.report = directory / "error-report.json"
+        server.secret = secrets.token_urlsafe(32)
+        print(f"Private local wizard: http://127.0.0.1:{server.server_port}/#{server.secret}", flush=True)
+        server.serve_forever()
+
+if __name__ == "__main__":
+    main()
