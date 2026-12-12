@@ -33,12 +33,25 @@ checkout() {
   local repo="$1" revision="$2" destination="$3"
   git init -q "$destination"
   git -C "$destination" remote add origin "$repo"
-  git -C "$destination" fetch --depth=1 origin "$revision"
+  if [[ "${4:-}" == "skip-backups" ]]; then
+    git -C "$destination" config remote.origin.promisor true
+    git -C "$destination" config remote.origin.partialclonefilter blob:none
+    git -C "$destination" fetch --filter=blob:none --depth=1 origin "$revision"
+    # Keep the reviewed tree and commit, but do not materialize or download archive backups.
+    git -C "$destination" sparse-checkout init --no-cone
+    printf '%s\n' '/*' '!/harran.edu.tr/backups/' | git -C "$destination" sparse-checkout set --no-cone --stdin
+  else
+    git -C "$destination" fetch --depth=1 origin "$revision"
+  fi
   [[ "$(git -C "$destination" rev-parse FETCH_HEAD)" == "$revision" ]]
   git -C "$destination" checkout -q --detach "$revision"
+  if [[ "${4:-}" == "skip-backups" && -e "$destination/harran.edu.tr/backups" ]]; then
+    echo "Harran backup material must not be present in an install checkout." >&2
+    exit 2
+  fi
 }
 echo "Fetching the reviewed Harran configuration from GitHub…"
-checkout https://github.com/human-centered-computing/nextconfig.git "$config_pin" "$workspace/config"
+checkout https://github.com/human-centered-computing/nextconfig.git "$config_pin" "$workspace/config" skip-backups
 design_pin="$(python3 - "$workspace/config/harran.edu.tr/deployment/nextdesign-source.lock.json" <<'PY'
 import json,re,sys
 lock=json.load(open(sys.argv[1]))
