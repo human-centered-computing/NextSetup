@@ -189,8 +189,8 @@ const institutionNextHelp={
 };
 let lastReadiness=null, harranSourceState="waiting", harranSourceEnabled=false, harranProgress=null;
 const harranSourceLabels={
- en:{ready:"Development only: start fresh local Harran services from reviewed code. Existing services are not replaced.",start:"Set username and password",monitor:"Open NextMonitor",running:"Preparing and testing local services…",port_occupied:"An existing service is using local port 80 or 443. Nothing was replaced.",local_hosts_required:"Point the Harran portal and identity names to this computer, then restart the wizard.",browser_review_pending:"Core services responded. Now verify sign-in and NextMonitor in your browser.",failed:"The source installation did not complete. Existing services were not replaced."},
- tr:{ready:"Yalnızca geliştirme: incelenmiş kaynak koddan temiz Harran kurulumu. Mevcut servisler değiştirilmez.",start:"Kullanıcı adı ve parola belirle",monitor:"NextMonitor’u aç",running:"Yerel servisler hazırlanıyor ve doğrulanıyor…",port_occupied:"Yerel 80 veya 443 portu kullanımda. Mevcut servis değiştirilmedi.",local_hosts_required:"Harran portal ve giriş adreslerini bu bilgisayara eşleyip sihirbazı yeniden başlatın.",browser_review_pending:"Çekirdek servisler yanıt verdi. Tarayıcıda girişi ve NextMonitor’u doğrulayın.",failed:"Kaynak kurulumu tamamlanmadı. Mevcut servisler değiştirilmedi."}
+ en:{ready:"Development only: start fresh local Harran services from reviewed code. Existing services are not replaced.",start:"Set username and password",monitor:"Open NextMonitor",running:"Preparing and testing local services…",port_occupied:"An existing service is using local port 80 or 443. Nothing was replaced.",local_hosts_required:"Point the Harran portal and identity names to this computer, then restart the wizard.",browser_review_pending:"The initial services responded. This is not full module acceptance. Now check sign-in and NextMonitor in your browser.",failed:"The source installation did not complete. Existing services were not replaced."},
+ tr:{ready:"Yalnızca geliştirme: incelenmiş kaynak koddan temiz Harran kurulumu. Mevcut servisler değiştirilmez.",start:"Kullanıcı adı ve parola belirle",monitor:"NextMonitor’u aç",running:"Yerel servisler hazırlanıyor ve doğrulanıyor…",port_occupied:"Yerel 80 veya 443 portu kullanımda. Mevcut servis değiştirilmedi.",local_hosts_required:"Harran portal ve giriş adreslerini bu bilgisayara eşleyip sihirbazı yeniden başlatın.",browser_review_pending:"İlk servisler yanıt verdi. Tüm modüller henüz doğrulanmadı. Tarayıcıda girişi ve NextMonitor’u kontrol edin.",failed:"Kaynak kurulumu tamamlanmadı. Mevcut servisler değiştirilmedi."}
 };
 function renderHarranSource(){
  const words=harranSourceLabels[language()]||harranSourceLabels.en;
@@ -204,7 +204,7 @@ function renderHarranSource(){
   design_source:tr?"NextDesign kaynakları GitHub’dan indiriliyor.":"Downloading NextDesign sources from GitHub.",
   configure:tr?"Yerel adresler, portlar ve Docker yapılandırması kontrol ediliyor.":"Checking local addresses, ports and Docker configuration.",
   verify:tr?"NextLife, NextID ve modül listesi doğrulanıyor.":"Checking NextLife, NextID and the module list."};
- const match=/^(build|start)_(NextLog|NextRole|NextID|NextLife)$/.exec(harranProgress||"");
+ const match=/^(build|start)_(NextLog|NextRole|NextID|NextNotify|NextLife)$/.exec(harranProgress||"");
  const work=match?match[2]+(tr?(match[1]==="build"?" derleniyor.":" başlatılıyor."):(match[1]==="build"?" is building.":" is starting.")):phaseText[harranProgress];
  const result=words[harranSourceState]||words.ready;
  el("harran-source-status").textContent=active?(harranSourceState==="running"&&work?work:harranSourceState==="failed"&&work?

@@ -13,7 +13,9 @@ APPROVED_ORIGINS = {
     "git@github.com:human-centered-computing/nextconfig.git",
 }
 
-MODULES = ("NextLog", "NextRole", "NextID", "NextLife")
+# Allowlist the known source-run stages; these are not the full NextSetup catalog.
+# NextNotify may bootstrap before the portal with reviewed NextConfig revisions.
+MODULES = ("NextLog", "NextRole", "NextID", "NextNotify", "NextLife")
 STAGES = {"LOCAL_HOST_AND_PORTS_READY": "configure", "RENDER_ISOLATED_COMPOSE": "configure",
           **{f"BUILD_{name}": f"build_{name}" for name in MODULES},
           **{f"START_{name}": f"start_{name}" for name in MODULES},
