@@ -19,3 +19,17 @@ class HarranProgressTest(unittest.TestCase):
             self.assertEqual(source.progress_stage(),"build_NextRole")
             run.write_text("CORE_HEALTHY_BROWSER_ACCEPTANCE_PENDING\n")
             self.assertEqual(source.progress_stage(),"verify")
+
+    def test_optional_notify_build_and_start_precede_portal_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = LazyHarranSource(root, root)
+            run = root / "harran-source.log"
+            run.write_text("START_NextID\nBUILD_NextNotify\nBUILD_NotAnApprovedModule\n")
+            self.assertEqual(source.progress_stage(), "build_NextNotify")
+            run.write_text("START_NextNotify\n")
+            self.assertEqual(source.progress_stage(), "start_NextNotify")
+            run.write_text("BUILD_NextLife\n")
+            self.assertEqual(source.progress_stage(), "build_NextLife")
+            run.write_text("WAIT_IDENTITY_BOOTSTRAP\n")
+            self.assertEqual(source.progress_stage(), "verify")
