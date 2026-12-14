@@ -1,7 +1,9 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from harran_source import LazyHarranSource
+from unittest.mock import patch
+from harran_source import HarranSource, LazyHarranSource
 
 class HarranProgressTest(unittest.TestCase):
     def test_progress_uses_only_markers_and_never_regresses(self):
@@ -33,3 +35,22 @@ class HarranProgressTest(unittest.TestCase):
             self.assertEqual(source.progress_stage(), "build_NextLife")
             run.write_text("WAIT_IDENTITY_BOOTSTRAP\n")
             self.assertEqual(source.progress_stage(), "verify")
+
+    def test_network_capacity_uses_exact_terminal_failure_marker_only(self):
+        marker = b"LOCAL_DOCKER_NETWORK_POOL_EXHAUSTED"
+        cases = ((1, marker + b"\n", "docker_network_capacity"),
+                 (0, marker + b"\n", "failed"),
+                 (1, marker + b" extra\n", "failed"),
+                 (1, marker + b"\nother failure\n", "failed"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for status, output, expected in cases:
+                with self.subTest(status=status, output=output):
+                    source = LazyHarranSource(root, root)
+                    source.credentials = None
+                    def run(command, **kwargs):
+                        kwargs["stdout"].write(output)
+                        return subprocess.CompletedProcess(command, status)
+                    with patch.object(source, "_verify"), patch("harran_source.subprocess.run", side_effect=run):
+                        HarranSource._run(source)
+                    self.assertEqual(source.snapshot(), expected)

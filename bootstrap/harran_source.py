@@ -106,6 +106,8 @@ class HarranSource:
             markers = log_tail(self.evidence.parent / "harran-source.log")
             if done.returncode == 0 and "CORE_HEALTHY_BROWSER_ACCEPTANCE_PENDING" in markers:
                 outcome = "browser_review_pending"
+            elif done.returncode != 0 and markers and markers[-1] == "LOCAL_DOCKER_NETWORK_POOL_EXHAUSTED":
+                outcome = "docker_network_capacity"
             elif any(line.startswith("LOCAL_PORT_OCCUPIED:") for line in markers):
                 outcome = "port_occupied"
             elif any(line.startswith("LOCAL_HOST_MAPPING_REQUIRED:") for line in markers):
