@@ -29,3 +29,13 @@ Kurum listesi kurucu açılırken açık [NextCatalog paketinden](https://github
 ### Son adım: yerel tarayıcı kontrolü
 
 Mac’te kurucu, yerel HTTPS ve NextID adresleri hazır olduğunda ayrı bir Chrome test penceresi açabilir. Seçilen alan adından türeyen `nextlife.<alan-adı>` ve `nextid.<alan-adı>` yalnızca bu pencerede yerel makineye eşlenir. Diğer alan adlarının çözümü bu pencerede kapalıdır ve yalnızca ilgili test sertifikasının anahtarı kabul edilir. Chrome’un normal profili, sistem DNS’i ve güven deposu değişmez. Kullanıcı, kurulumda oluşturduğu yerel hesapla giriş ve çıkışı doğrular; bu adım üretim DNS’i, NextMonitor devri veya diğer modüllerin kurulumu sayılmaz.
+
+Harran kaynak kurulumunda ilk servislerin yanıt vermesi, kullanıcı girişinin
+veya tüm modüllerin doğrulandığı anlamına gelmez. Yerel NextLife bağlantısını
+açıp oluşturduğunuz NextID hesabıyla giriş yapın. NextID ilk girişte
+doğrulayıcı kurmanızı ve profil alanlarını tamamlamanızı isteyebilir. Bu
+adımları yalnız yerel NextID ekranında tamamlayın; doğrulayıcı kurulum
+anahtarını veya kodunu sihirbaza, GitHub’a ya da bir yapay zekâya vermeyin.
+Sonra yalnız beklediğiniz modüllerin açıldığını kontrol edin. Örneğin
+NextRole okuyabilen bir hesabın NextNotify gelen kutusuna girebilmesi için
+ayrıca bildirim okuma izni gerekir.
