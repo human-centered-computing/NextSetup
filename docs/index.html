@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.6" defer></script><script src="./institution-command.js?v=4" defer></script></head>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.6" defer></script><script src="./institution-command.js?v=5" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın ve hedef makinenizde yalnızca NextSetup’ı başlatın. Profil seçimi açılan yerel ekranda yapılır.</p>
 <div id="platform-picker" hidden><h2>1. Kurulum hedefini seçin</h2>
 <fieldset><legend>İşletim sistemi ve hedef</legend>
@@ -37,8 +37,20 @@
 <ol><li>Docker hazır değilse yukarıdaki işletim sistemi rehberini kullanın.</li>
 <li>Aşağıda kurum bilgilerinizi girip NextSetup komutunu alın.</li>
 <li>Komutu hedef bilgisayarın terminalinde çalıştırın. NextSetup doğrulanmış GitHub imajlarını indirip kurar.</li></ol>
-<p>Tarayıcı Docker’ı çalıştırmaz. Bu form yerel HTTP çekirdeği içindir; sunucu ve HTTPS için yukarıdaki rehberi kullanın. NextID ve diğer modüller ayrı doğrulanır.</p>
+<p>Tarayıcı Docker’ı çalıştırmaz. Hedefi seçip komutu Mac Terminal, Windows WSL2 terminali veya yetkili Linux sunucusunun terminalinde çalıştırın. NextID ve diğer modüller ayrı doğrulanır.</p>
 <form id="institution-command-form">
+<label for="institution-target">Bu kurulumun hedefi</label>
+<select id="institution-target" name="institution-target">
+<option value="mac">Mac / yerel Linux</option>
+<option value="windows">Windows (Docker Desktop + WSL2)</option>
+<option value="server">Yetkili Linux sunucusu (HTTPS)</option>
+</select>
+<fieldset id="institution-server-fields" hidden><legend>Sunucu DNS ve TLS</legend>
+<label for="institution-server-ip">DNS’te beklenen sunucu IPv4 adresi</label><input id="institution-server-ip" name="institution-server-ip" type="text" placeholder="203.0.113.10" autocomplete="off">
+<label for="institution-tls-cert">Sertifika dosyasının sunucudaki tam yolu</label><input id="institution-tls-cert" name="institution-tls-cert" type="text" autocomplete="off">
+<label for="institution-tls-key">Özel anahtar dosyasının sunucudaki tam yolu</label><input id="institution-tls-key" name="institution-tls-key" type="text" autocomplete="off">
+<p>Dosyaları yüklemeyin; yalnız hedef makinedeki yolları yazın. Kurumun DNS kaydı önceden yetkili yönetici tarafından ayarlanmalıdır.</p>
+</fieldset>
 <label for="institution-name">Kurum adı</label><input id="institution-name" name="institution-name" type="text" placeholder="Harran Üniversitesi" maxlength="120" required autocomplete="organization">
 <label for="institution-domain">Kurum alan adı</label><input id="institution-domain" name="institution-domain" type="text" placeholder="harran.edu.tr" maxlength="244" required autocomplete="off">
 <label for="institution-action">İşlem</label><select id="institution-action" name="institution-action"><option value="plan">Önce kurulum planını göster</option><option value="install">Yerel NextLife çekirdeğini kur</option></select>

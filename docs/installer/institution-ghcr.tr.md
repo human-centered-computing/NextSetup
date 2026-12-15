@@ -1,5 +1,13 @@
 # Kurum adı ve alan adıyla NextLife kurulumu
 
+- **Mac / yerel Linux:** Docker ve Compose'u açın; komutu Terminal'de çalıştırın.
+- **Windows:** Docker Desktop'un WSL2 entegrasyonunu açın ve komutu WSL
+  terminalinde çalıştırın. Windows tarayıcısının alan adı çözümlemesini ayrıca
+  kontrol edin. Yeni kurum akışının Windows tarayıcısında tam kabulü henüz
+  doğrulanmadı.
+- **Yetkili Linux sunucusu:** Kurum DNS'i, beklenen sunucu IP'si ve tarayıcının
+  güvendiği sertifika hazır olmalıdır. NextSetup gerçek DNS kaydını değiştirmez.
+
 Docker, Docker Compose, Git ve Python 3.9 veya sonrası gerekir. TLS için
 OpenSSL ve alan adını kapsayan sertifika/anahtar dosyaları gerekir.
 
