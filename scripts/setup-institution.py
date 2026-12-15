@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the pinned NextLife/Docker bootstrap for one institution."""
 import argparse
+import hashlib
 import ipaddress
 import json
 import os
@@ -13,6 +14,8 @@ import tempfile
 
 SOURCE = "https://github.com/human-centered-computing/nextlife.git"
 REVISION = "007d712d12a050c4ea0a838c7a2b623b23fb7baf"
+# Update to the merged NextLife commit before publishing NextSetup.
+ISOLATION_REVISION = "68ec4be0ca0888c8a7de3a0cb14ac856f0bf1966"
 REGISTRY = "ghcr.io/human-centered-computing/"
 BACKEND = "nextlife-java@sha256:ec4515918d2dd221f9a43030771d6d4a92a1369a1ad522d79f63db6a5e35ccea"
 FRONTENDS = {
@@ -68,6 +71,20 @@ def build_plan(domain, institution, server=False):
     }
 
 
+def isolate(plan, http_port, https_port, bind):
+    if plan["deployment"] != "local":
+        raise ValueError("Isolated profiles are local only.")
+    ip = ipaddress.IPv4Address(bind)
+    if not ip.is_loopback:
+        raise ValueError("Isolated profiles must bind to loopback.")
+    if not (1024 <= http_port <= 65535 and 1024 <= https_port <= 65535 and http_port != https_port):
+        raise ValueError("Choose two distinct unprivileged HTTP and HTTPS ports.")
+    host_id = hashlib.sha256(plan["portalDomain"].encode("ascii")).hexdigest()[:24]
+    plan["installerCommit"] = ISOLATION_REVISION
+    plan["isolation"] = {"project": "nextlife-" + host_id, "httpPort": http_port,
+                         "httpsPort": https_port, "bind": str(ip)}
+
+
 def run(args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
@@ -102,30 +119,36 @@ def configure(plan, tls):
     if tls:
         env.update(NEXTLIFE_TLS_BIND="0.0.0.0" if plan["deployment"] == "server" else "127.0.0.1",
                    NEXTLIFE_TLS_PORT="443", NEXTLIFE_TLS_CERT=tls[0], NEXTLIFE_TLS_KEY=tls[1])
+    isolation = plan.get("isolation")
+    if isolation:
+        env.update(NEXTLIFE_PROJECT_NAME=isolation["project"], NEXTLIFE_HTTP_PORT=isolation["httpPort"],
+                   NEXTLIFE_HTTP_BIND=isolation["bind"])
+        if tls:
+            env.update(NEXTLIFE_TLS_PORT=isolation["httpsPort"], NEXTLIFE_TLS_BIND=isolation["bind"])
     return "".join(f"{key}={value}\n" for key, value in env.items())
 
 
-def verified_checkout(path):
+def verified_checkout(path, revision=REVISION):
     head = run(["git", "-C", str(path), "rev-parse", "HEAD"], capture_output=True).stdout.strip()
     dirty = run(["git", "-C", str(path), "status", "--porcelain", "--untracked-files=no"], capture_output=True).stdout
-    if head != REVISION or dirty or not (path / "run.sh").is_file():
+    if head != revision or dirty or not (path / "run.sh").is_file():
         raise ValueError("An unchanged, pinned NextLife installer checkout is required.")
     return path
 
 
-def checkout(state, explicit):
+def checkout(state, explicit, revision=REVISION):
     if explicit:
-        return verified_checkout(Path(explicit).resolve(strict=True))
-    dest = state / "installers" / REVISION
+        return verified_checkout(Path(explicit).resolve(strict=True), revision)
+    dest = state / "installers" / revision
     dest.parent.mkdir(mode=0o700, exist_ok=True)
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=state) as temp:
             work = Path(temp) / "installer"
             run(["git", "init", "-q", str(work)])
-            run(["git", "-C", str(work), "fetch", "--depth=1", SOURCE, REVISION])
+            run(["git", "-C", str(work), "fetch", "--depth=1", SOURCE, revision])
             run(["git", "-C", str(work), "checkout", "--detach", "FETCH_HEAD"])
-            verified_checkout(work).rename(dest)
-    return verified_checkout(dest)
+            verified_checkout(work, revision).rename(dest)
+    return verified_checkout(dest, revision)
 
 
 def write_private(path, content):
@@ -141,8 +164,8 @@ def write_private(path, content):
             temp_path.unlink(missing_ok=True)
 
 
-def ensure_same_stack(portal, managed=False):
-    existing = run(["docker", "ps", "-a", "--filter", "name=^/nextlife-java-split-nextlife-1$",
+def ensure_same_stack(portal, managed=False, project="nextlife-java-split"):
+    existing = run(["docker", "ps", "-a", "--filter", f"name=^/{project}-nextlife-1$",
                     "--format", "{{.ID}}"], capture_output=True).stdout.strip()
     if existing:
         current = run(["docker", "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}",
@@ -155,6 +178,12 @@ def ensure_same_stack(portal, managed=False):
 
 def execute(args):
     plan = build_plan(args.domain, args.institution, args.server)
+    if args.isolated:
+        if args.http_port is None or args.https_port is None:
+            raise ValueError("Supply explicit --http-port and --https-port for each isolated institution.")
+        isolate(plan, args.http_port, args.https_port, args.bind or "127.0.0.1")
+    elif any(value is not None for value in (args.bind, args.http_port, args.https_port)):
+        raise ValueError("Use --isolated to change the local ports or bind address.")
     plan["moduleSelection"]["requested"] = list(dict.fromkeys(args.module))
     if args.plan:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
@@ -162,12 +191,16 @@ def execute(args):
     if args.module:
         raise ValueError("A verified institution image profile is not available for the requested optional modules. No services were changed; use --plan to inspect the selection.")
     state = Path(args.state).expanduser() if args.state else Path.home() / ".config" / "nextlife" / plan["institutionDomain"]
+    if args.isolated and args.state is None:
+        state = state / "isolated"
     state = state.absolute()
     prior = state / "institution.json"
     if state.is_symlink() or prior.is_symlink():
         raise ValueError("Use a private, real state directory.")
-    if prior.exists() and json.loads(prior.read_text())["portalDomain"] != plan["portalDomain"]:
-        raise ValueError("The state directory belongs to a different institution.")
+    if prior.exists():
+        saved = json.loads(prior.read_text())
+        if saved["portalDomain"] != plan["portalDomain"] or bool(saved.get("isolation")) != args.isolated:
+            raise ValueError("The state directory belongs to a different institution or project mode.")
     profile = state / "install.env"
     if profile.is_symlink():
         raise ValueError("Refusing a symbolic link for the existing installation profile.")
@@ -186,11 +219,12 @@ def execute(args):
     if not endpoint.startswith(("unix://", "npipe://")):
         raise ValueError("Choose the Docker context on the machine where you run this installer.")
     if not args.check:
-        ensure_same_stack(plan["portalDomain"], prior.is_file() and profile.is_file())
+        ensure_same_stack(plan["portalDomain"], prior.is_file() and profile.is_file(),
+                          plan.get("isolation", {}).get("project", "nextlife-java-split"))
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     if state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
         raise ValueError("The state directory must belong to you with mode 0700.")
-    src = checkout(state, args.nextlife)
+    src = checkout(state, args.nextlife, plan["installerCommit"])
     new_profile = configure(plan, tls)
     current = profile.read_text() if profile.exists() else None
     if current is not None and current != new_profile and not (args.update or args.check):
@@ -214,7 +248,8 @@ def execute(args):
     print("Core profile: " + str(profile))
     print("Institution defaults: " + str(prior))
     if not args.server:
-        print("Local host mapping (configure separately): 127.0.0.1 " + plan["portalDomain"])
+        print("Local host mapping (configure separately): " +
+              plan.get("isolation", {}).get("bind", "127.0.0.1") + " " + plan["portalDomain"])
     print("NextID and module routes require independent acceptance.")
 
 
@@ -226,6 +261,10 @@ def main():
     p.add_argument("--nextlife", help="Use an existing checkout at the pinned installer commit")
     p.add_argument("--cert")
     p.add_argument("--key")
+    p.add_argument("--isolated", action="store_true", help="Use an institution-specific local Docker project")
+    p.add_argument("--http-port", type=int)
+    p.add_argument("--https-port", type=int)
+    p.add_argument("--bind", help="Optional local IPv4 loopback address (default: 127.0.0.1)")
     p.add_argument("--server", action="store_true")
     p.add_argument("--module", action="append", choices=MODULES[-2:], default=[],
                    help="Select an optional module to include in the plan")

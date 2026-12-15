@@ -49,3 +49,20 @@ kurulum uygulanmaz. Kurulu çekirdeğe yeni, doğrulanmış NextSetup sürümün
 imajları uygulamak için aynı kurum ve TLS ayarlarıyla `--update` kullanın.
 Önceki imaj ayarları sürüm değiştiğinde `previous-install.env` dosyasında kalır;
 veri birimleri silinmez. Bu sürümün uygulama kapsamı portal çekirdeğidir.
+
+## Aynı Mac'te farklı kurum önizlemeleri
+
+Mevcut Harran kurulumunu değiştirmeden yeni bir profil planlayabilirsiniz.
+Her kurum için henüz kullanılmayan farklı HTTP ve HTTPS portları seçin:
+
+```bash
+python3 scripts/setup-institution.py --domain hacettepe.edu.tr \
+  --institution 'Hacettepe Üniversitesi' --isolated \
+  --http-port 19080 --https-port 19443 --plan
+```
+
+`--check` doğrular, bu seçenekler olmadan çalışma başlatılır. `--isolated`
+yerel ve ayrı bir Docker projesidir. Varsayılan yerel adres 127.0.0.1; farklı
+bir döngü adresi kullanacaksanız önce Docker'ın o adrese bağlanabildiğini
+doğrulayın. Kurucu gerçek DNS’i veya yerel hosts dosyasını değiştirmez.
+Bu örnek çekirdeği kurar; NextID ve diğer modülleri otomatik açmaz.
