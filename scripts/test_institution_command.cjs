@@ -1,0 +1,21 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const build = require("../docs/institution-command.js");
+test("Harran plan validates Docker and quotes the institution locally", () => {
+  const command = build("harran.edu.tr", "Harran Üniversitesi", "plan");
+  assert.match(command, /docker info/);
+  assert.match(command, /git pull --ff-only origin main/);
+  assert.match(command, /--domain 'harran\.edu\.tr' --institution 'Harran Üniversitesi' --plan/);
+});
+test("install mode passes only the verified installer inputs", () => {
+  const command = build("example.edu", "O'Neil Institute", "install");
+  assert.match(command, /--institution 'O'"'"'Neil Institute'/);
+  assert.doesNotMatch(command, /--plan|--server|sudo|docker system prune/);
+});
+test("reject unsupported characters, line breaks, paths and program switches", () => {
+  assert.throws(() => build("https://example.edu", "Example", "install"));
+  assert.throws(() => build("example.edu", "Example\nOther", "install"));
+  assert.throws(() => build("example.edu", "Example $(id)", "install"));
+  assert.throws(() => build("example.edu", "Example", "--server"));
+});

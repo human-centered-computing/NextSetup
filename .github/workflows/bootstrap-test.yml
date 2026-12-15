@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/local-bootstrap-preview]
   pull_request:
-    paths: [bootstrap/**, scripts/**, examples/default/domain/**, examples/institution/**, .github/workflows/bootstrap-test.yml]
+    paths: [bootstrap/**, scripts/**, docs/index.html, docs/institution-command.js, examples/default/domain/**, examples/institution/**, .github/workflows/bootstrap-test.yml]
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
           bash -n scripts/setup.sh examples/default/domain/install.sh
           node --check bootstrap/session.js
           node --check bootstrap/guided.js
-          node --test bootstrap/test_setup_summary.cjs
+          node --test bootstrap/test_setup_summary.cjs scripts/test_institution_command.cjs
           python3 -m unittest discover -s bootstrap
           python3 -m unittest discover -s scripts
           python3 -m unittest discover -s examples/default/domain

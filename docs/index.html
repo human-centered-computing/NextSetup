@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.6" defer></script></head>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.6" defer></script><script src="./institution-command.js?v=1" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın ve hedef makinenizde yalnızca NextSetup’ı başlatın. Profil seçimi açılan yerel ekranda yapılır.</p>
 <div id="platform-picker" hidden><h2>1. Kurulum hedefini seçin</h2>
 <fieldset><legend>İşletim sistemi ve hedef</legend>
@@ -34,6 +34,18 @@
 <section aria-labelledby="institution-images"><h2 id="institution-images">Kurum adı ve alan adıyla kurulum</h2>
 <p>NextSetup varsayılan kurulumu, sonradan seçilen modülleri ve güncellemeleri yönetir. NextMonitor yalnızca servis durumunu gösterir.</p>
 <p><a href="https://github.com/human-centered-computing/NextSetup/blob/main/docs/installer/institution-ghcr.tr.md">GitHub imajlarıyla kurum kurulumu ve sunucu ayarları</a></p>
-<p>Yeni komut doğrulanmış Java ve Angular çekirdeğini kurar. NextID ve diğer modüller ayrı doğrulanır. Tarayıcı, Docker’ı doğrudan başlatmaz; komutu hedef makinenin terminalinde çalıştırın.</p>
+<ol><li>Docker hazır değilse yukarıdaki işletim sistemi rehberini kullanın.</li>
+<li>Aşağıda kurum bilgilerinizi girip NextSetup komutunu alın.</li>
+<li>Komutu hedef bilgisayarın terminalinde çalıştırın. NextSetup doğrulanmış GitHub imajlarını indirip kurar.</li></ol>
+<p>Tarayıcı Docker’ı çalıştırmaz. Bu form yerel HTTP çekirdeği içindir; sunucu ve HTTPS için yukarıdaki rehberi kullanın. NextID ve diğer modüller ayrı doğrulanır.</p>
+<form id="institution-command-form">
+<label for="institution-name">Kurum adı</label><input id="institution-name" name="institution-name" type="text" placeholder="Harran Üniversitesi" maxlength="120" required autocomplete="organization">
+<label for="institution-domain">Kurum alan adı</label><input id="institution-domain" name="institution-domain" type="text" placeholder="harran.edu.tr" maxlength="244" required autocomplete="off">
+<label for="institution-action">İşlem</label><select id="institution-action" name="institution-action"><option value="plan">Önce kurulum planını göster</option><option value="install">Yerel NextLife çekirdeğini kur</option></select>
+<button type="submit">NextSetup komutunu hazırla</button>
+</form>
+<pre id="institution-command-output" hidden tabindex="0"></pre>
+<button type="button" id="institution-command-copy" hidden>Kurulum komutunu kopyala</button>
+<p id="institution-command-status" role="status"></p>
 </section>
 <p class="footer"><a href="https://github.com/human-centered-computing/NextSetup">NextSetup kaynak kodu</a></p></main></body></html>
