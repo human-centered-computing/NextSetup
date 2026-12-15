@@ -24,8 +24,10 @@ function institutionCommand(value, name, action) {
     "  fi",
     '  cd "$HOME/nextsetup-github"',
     '  test "$(git remote get-url origin)" = https://github.com/human-centered-computing/NextSetup.git',
-    '  test "$(git branch --show-current)" = main && test -z "$(git status --porcelain)"',
+    '  test "$(git branch --show-current)" = main',
+    '  test -z "$(git status --porcelain)"',
     "  git pull --ff-only origin main",
+    '  test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"',
     "  python3 scripts/setup-institution.py " + args,
     ")"
   ].join("\n");
