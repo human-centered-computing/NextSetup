@@ -71,6 +71,31 @@ class InstitutionSetupTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not managed"):
                 setup.ensure_same_stack("nextlife.x.example")
 
+    def test_institution_isolations_use_distinct_projects_and_port_bindings(self):
+        h = setup.build_plan("harran.edu.tr", "Harran")
+        p = setup.build_plan("campus.example", "Campus")
+        setup.isolate(h, 19080, 19443, "127.0.0.1")
+        setup.isolate(p, 19081, 19444, "127.0.0.2")
+        self.assertNotEqual(h["isolation"]["project"], p["isolation"]["project"])
+        alias = setup.build_plan("nextlife.campus.example", "Changed display name")
+        setup.isolate(alias, 19081, 19444, "127.0.0.2")
+        self.assertEqual(alias["isolation"]["project"], p["isolation"]["project"])
+        env = setup.configure(p, ("/tmp/cert", "/tmp/key"))
+        self.assertIn("NEXTLIFE_HTTP_PORT=19081\n", env)
+        self.assertIn("NEXTLIFE_TLS_PORT=19444\n", env)
+        self.assertIn("NEXTLIFE_HTTP_BIND=127.0.0.2\n", env)
+        self.assertIn("NEXTLIFE_TLS_BIND=127.0.0.2\n", env)
+
+    def test_isolation_is_local_and_rejects_colliding_or_privileged_ports(self):
+        p = setup.build_plan("campus.example", "Campus")
+        for values in ((19080, 19080, "127.0.0.1"), (12, 19443, "127.0.0.1"),
+                       (19080, 19443, "0.0.0.0")):
+            with self.assertRaises(ValueError):
+                setup.isolate(p, *values)
+        with self.assertRaises(ValueError):
+            setup.isolate(setup.build_plan("campus.example", "Campus", True),
+                          19080, 19443, "127.0.0.1")
+
     def test_plan_without_docker(self):
         out = subprocess.check_output([sys.executable, str(SCRIPT), "--plan", "--domain", "x.example",
                                        "--institution", "Example"], text=True)
