@@ -1,5 +1,7 @@
 # NextSetup
 
+**[NextSetup kurulum sayfasını aç / Open the NextSetup installer](https://human-centered-computing.github.io/NextSetup/)**
+
 One entry point for installing NextLife on a Docker host. This repository contains the installer, an interactive local profile-check screen and a reproducible Default HTTPS core pilot. No institution configuration, account data, passwords or certificates belong in this public repository.
 
 | Profile | Status |
