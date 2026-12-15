@@ -39,3 +39,13 @@ anahtarları ve kullanıcı verileri GitHub'a yazılmaz.
 Çıktıdaki `institution.json` başlangıç ayarlarıdır; rol verme, yeni kullanıcı
 oluşturma veya gerçek veri içe aktarma işlemi değildir. Modül talimatları
 yetkili [NextConfig deposundadır](https://github.com/human-centered-computing/nextconfig).
+
+## Varsayılanlar, ek modüller ve güncelleme
+
+Kurulumu, ek modül seçimlerini ve güncellemeyi NextSetup yönetir. NextMonitor
+yalnızca sağlık ve hizmet durumunu görüntüler. `--plan --module NextStorage`
+ek modül seçimini gösterir; doğrulanmış kurum imaj profili olmadan böyle bir
+kurulum uygulanmaz. Kurulu çekirdeğe yeni, doğrulanmış NextSetup sürümündeki
+imajları uygulamak için aynı kurum ve TLS ayarlarıyla `--update` kullanın.
+Önceki imaj ayarları sürüm değiştiğinde `previous-install.env` dosyasında kalır;
+veri birimleri silinmez. Bu sürümün uygulama kapsamı portal çekirdeğidir.

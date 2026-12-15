@@ -1,7 +1,7 @@
 """Write-once progress receipt for an already verified local bootstrap.
 
 This record is not a credential and never authorizes installation. No HTTP
-route or installer invokes it until the real NextMonitor readiness gate exists.
+route or installer invokes it until the NextSetup continuation is verified.
 """
 from dataclasses import dataclass, asdict
 import json
@@ -24,7 +24,7 @@ class Receipt:
     profile: str
     immutable_release_digest: str
     checkpoint: str = "minimum_verified"
-    continuation: str = "/nextmonitor"
+    continuation: str = "/"
     remaining_stage: int = 2
     authorizes_installation: bool = False
 
@@ -44,7 +44,7 @@ def save_new(receipt, directory):
     meta=d.lstat()
     if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
         raise ValueError("private user-owned state directory required")
-    target=d/"nextmonitor-handoff.json"
+    target=d/"nextsetup-continuation.json"
     fd, filename = tempfile.mkstemp(prefix=".handoff-", dir=d)
     try:
         with os.fdopen(fd,"w",encoding="utf-8") as f:

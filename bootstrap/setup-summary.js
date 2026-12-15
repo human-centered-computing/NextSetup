@@ -38,7 +38,7 @@ function buildSetupSummary(target, profile, state, readiness, review, sourceStat
     report.done.push("The Default core passed local service checks.");
     if (review === "confirmed") report.done.push("The operator confirmed browser sign-in and sign-out.");
     else report.next.push("Open NextLife and confirm browser sign-in and sign-out.");
-    report.next.push("Verify NextMonitor independently before installing optional modules.");
+    report.next.push("Continue installation or updates in NextSetup. NextMonitor observes service status only.");
   } else if (state === "failed" || state === "report_failed") {
     report.blocked.push("NextSetup did not complete local validation.");
     report.next.push("Check the setup screen and correct the failure before retrying.");

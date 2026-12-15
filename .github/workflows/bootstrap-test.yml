@@ -56,7 +56,7 @@ jobs:
               assert all(m["selected"] is False for m in p["stages"]["remainingDefaults"])
               assert [x["id"] for x in p["stages"]["requiredComponents"]] == (["nextdesign","gateway","postgresql","nextmonitor"] if profile != "sanliurfa" else [])
               if profile != "sanliurfa":
-                  assert p["stages"]["continuation"] == {"module":"nextmonitor","route":"/nextmonitor","stages":[2,3],"ready":False}
+                  assert p["stages"]["continuation"] == {"module":"nextsetup","route":"/","stages":[2,3],"ready":False}
               else:
                   assert p["stages"]["continuation"] is None
           assert plan({"profile":"default","domain":"example.test"})["domain"]=="example.test"
