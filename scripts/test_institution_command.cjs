@@ -29,3 +29,9 @@ test("independent institution requires two distinct unprivileged ports", () => {
   assert.throws(() => build("hacettepe.edu.tr", "Example", "install",
     { ...args, httpsPort: "19080" }));
 });
+
+test("local address mapping is opt-in for installs and a plan remains read-only", () => {
+  assert.doesNotMatch(build("example.edu", "Example", "install"), /--configure-local-hosts/);
+  assert.match(build("example.edu", "Example", "install", null, true), /--configure-local-hosts/);
+  assert.doesNotMatch(build("example.edu", "Example", "plan", null, true), /--configure-local-hosts/);
+});

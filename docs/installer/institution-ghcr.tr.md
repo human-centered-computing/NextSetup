@@ -26,12 +26,15 @@ python3 scripts/setup-institution.py --domain harran.edu.tr \
 ```
 
 Aynı komutu `--check` olmadan çalıştırınca Docker imajları indirir ve portalı
-başlatır. Yerel alan adı eşlemesini ayrıca hazırlayın; kurucu `/etc/hosts`
-dosyasına veya sertifika güven ayarlarına müdahale etmez. TLS vermeden
+başlatır. Yerel alan adı doğru döngü adresine çözülmelidir. Yalnız Mac/Linux yerel
+kurulumunda `--configure-local-hosts` seçerseniz NextSetup, yönetici izniyle
+yalnız daha önce eşlenmemiş portal adını ekler. Mevcut veya ağda çözülen bir adı
+ezmez; sertifika güvenine dokunmaz. Yönetici izni vermezseniz kendi yerel DNS’inizi
+veya hosts eşlemesini hazırlayın. TLS vermeden
 yalnızca yerel HTTP testi yapılabilir (`18088` portu).
 
 Yetkili sunucuda geçerli DNS ve TLS hazır olduğunda `--server` kullanılır.
-DNS kaydını veya sertifikayı bu araç oluşturmaz. Bir Docker motorunda farklı
+Gerçek DNS kaydını veya sertifikayı bu araç oluşturmaz. Kurumun yetkili DNS yöneticisinin ayarladığı IPv4 adresini `--server-address` ile verin. Bir Docker motorunda farklı
 kuruma ait mevcut NextLife kurulumunun üzerine yazmaz. Parolalar, TLS özel
 anahtarları ve kullanıcı verileri GitHub'a yazılmaz.
 
@@ -64,5 +67,15 @@ python3 scripts/setup-institution.py --domain hacettepe.edu.tr \
 `--check` doğrular, bu seçenekler olmadan çalışma başlatılır. `--isolated`
 yerel ve ayrı bir Docker projesidir. Varsayılan yerel adres 127.0.0.1; farklı
 bir döngü adresi kullanacaksanız önce Docker'ın o adrese bağlanabildiğini
-doğrulayın. Kurucu gerçek DNS’i veya yerel hosts dosyasını değiştirmez.
+doğrulayın. Kurucu gerçek DNS’i değiştirmez; varsayılan olarak yerel hosts dosyasına da dokunmaz.
 Bu örnek çekirdeği kurar; NextID ve diğer modülleri otomatik açmaz.
+
+## Tarayıcı kabulü
+
+Kurulum başlamadan seçilen alan adının beklenen IP’ye çözüldüğü denetlenir.
+Başlatma sonrasında NextSetup, DNS’i atlamadan ve TLS doğrulamasını kapatmadan
+aynı URL’den ön yüzü, Java sağlık kontrolünü ve kuruma ait giriş adresi
+yapılandırmasını denetler. Yalnız başarıda `Verified browser address` yazar.
+`--verify` aynı testi konteynerleri değiştirmeden tekrarlar. Yerel
+`--configure-local-hosts` yalnız portal adını açar; NextID ve kurumun halka
+açık DNS’i ayrıca kurulup doğrulanmalıdır.

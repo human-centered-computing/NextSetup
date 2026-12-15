@@ -4,7 +4,7 @@ const institutionLabel = /^[\p{L}\p{M}\p{N} .,'’()&_-]{1,120}$/u;
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const quote = value => "'" + value.replace(/'/g, "'\"'\"'") + "'";
 
-function institutionCommand(value, name, action, isolated = null) {
+function institutionCommand(value, name, action, isolated = null, localHosts = false) {
   const domain = value.trim().toLowerCase().replace(/\.$/, "");
   const organization = name.trim();
   const parts = domain.split(".");
@@ -21,7 +21,7 @@ function institutionCommand(value, name, action, isolated = null) {
     isolation = " --isolated --http-port " + httpPort + " --https-port " + httpsPort;
   }
   const args = "--domain " + quote(domain) + " --institution " + quote(organization) + isolation +
-    (action === "plan" ? " --plan" : "");
+    (action === "plan" ? " --plan" : (localHosts ? " --configure-local-hosts" : ""));
   return [
     "(",
     "  set -e",
@@ -61,7 +61,7 @@ if (typeof document !== "undefined") {
         form.elements["institution-isolated"].checked ? {
           httpPort: form.elements["institution-http-port"].value,
           httpsPort: form.elements["institution-https-port"].value,
-        } : null);
+        } : null, form.elements["institution-local-hosts"].checked);
       result.hidden = false;
       copy.hidden = false;
       status.textContent = "Komut hazır. Hedef bilgisayarın terminaline yapıştırın.";
