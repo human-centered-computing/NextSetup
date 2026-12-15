@@ -2,6 +2,10 @@
 
 **[NextSetup kurulum sayfasını aç / Open the NextSetup installer](https://human-centered-computing.github.io/NextSetup/)**
 
+Run the copied command in Terminal, then paste the full `Private local wizard` URL printed by Terminal into the browser address bar on the same computer. Keep Terminal open. Do not share that URL or your password.
+
+NextLife Dev (`http://nextlife.localhost:18089/`) is a separate local test profile in preparation, not the private wizard link or the Harran installation.
+
 One entry point for installing NextLife on a Docker host. This repository contains the installer, an interactive local profile-check screen and a reproducible Default HTTPS core pilot. No institution configuration, account data, passwords or certificates belong in this public repository.
 
 | Profile | Status |
