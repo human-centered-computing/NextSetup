@@ -1,0 +1,69 @@
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).with_name("setup-institution.py")
+spec = importlib.util.spec_from_file_location("setup_institution", SCRIPT)
+setup = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(setup)
+
+
+class InstitutionSetupTests(unittest.TestCase):
+    def test_harran_selects_branded_digest(self):
+        p = setup.build_plan("NextLife.Harran.edu.tr.", "Harran Üniversitesi")
+        self.assertEqual((p["profile"], p["institutionDomain"]), ("harran", "harran.edu.tr"))
+        self.assertEqual(p["portalDomain"], "nextlife.harran.edu.tr")
+        self.assertEqual(p["identityDomain"], "nextid.harran.edu.tr")
+        self.assertNotEqual(p["images"]["NextDesign"], setup.REGISTRY + setup.FRONTENDS["default"])
+        self.assertEqual(p["modules"]["NextID"], "requires-verified-institution-profile")
+
+    def test_unlisted_institution_has_distinct_domains_and_no_fake_enablement(self):
+        p = setup.build_plan("new-college.example", "New College")
+        self.assertEqual(p["profile"], "default")
+        self.assertEqual(p["institutionName"], "New College")
+        self.assertEqual(p["language"]["default"], "en")
+        self.assertEqual(len(p["language"]["standardLanguages"]), 10)
+        self.assertEqual([x for x, state in p["modules"].items() if state == "bootstrap-enabled"],
+                         ["NextLife", "NextDesign"])
+        self.assertFalse(p["data"]["externalAiEnabled"])
+
+    def test_rejects_paths_urls_ports_and_newline_injection(self):
+        for bad in ("https://x.example", "x.example:443", "x.example/a", "x.example\nA=1",
+                    "127.0.0.1", "*.example.edu", "x..edu"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                setup.build_plan(bad, "Example")
+        with self.assertRaises(ValueError):
+            setup.build_plan("x.example", "Example\nInstitution")
+
+    def test_install_env_pins_both_images_and_local_is_loopback(self):
+        p = setup.build_plan("x.example", "Example")
+        env = setup.configure(p, ("/tmp/test cert.pem", "/tmp/test key.pem"))
+        for key in ("NEXTLIFE_BACKEND_IMAGE", "NEXTDESIGN_FRONTEND_IMAGE"):
+            self.assertRegex(env, rf"{key}=ghcr\.io/[^\n]+@sha256:[a-f0-9]{{64}}\n")
+        self.assertIn("NEXTLIFE_TLS_BIND=127.0.0.1\n", env)
+        p["deployment"] = "server"
+        self.assertIn("NEXTLIFE_TLS_BIND=0.0.0.0\n", setup.configure(p, ("/x", "/y")))
+
+    def test_refuses_tls_without_both_inputs(self):
+        with self.assertRaises(ValueError):
+            setup.certificate_paths(None, None, "nextlife.x.example", True)
+        with self.assertRaises(ValueError):
+            setup.certificate_paths("/x.pem", None, "nextlife.x.example", False)
+
+    def test_wrong_existing_stack_is_not_changed(self):
+        with patch.object(setup, "run", side_effect=[
+            subprocess.CompletedProcess([], 0, "container-id\n"),
+            subprocess.CompletedProcess([], 0, "NEXTLIFE_DOMAIN=nextlife.old.example\n"),
+        ]) as runner:
+            with self.assertRaisesRegex(ValueError, "different NextLife domain"):
+                setup.ensure_same_stack("nextlife.new.example")
+            self.assertEqual(runner.call_count, 2)
+
+    def test_plan_without_docker(self):
+        out = subprocess.check_output([sys.executable, str(SCRIPT), "--plan", "--domain", "x.example",
+                                       "--institution", "Example"], text=True)
+        self.assertEqual(json.loads(out)["portalDomain"], "nextlife.x.example")
