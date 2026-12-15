@@ -15,7 +15,7 @@ import tempfile
 SOURCE = "https://github.com/human-centered-computing/nextlife.git"
 REVISION = "007d712d12a050c4ea0a838c7a2b623b23fb7baf"
 # Update to the merged NextLife commit before publishing NextSetup.
-ISOLATION_REVISION = "68ec4be0ca0888c8a7de3a0cb14ac856f0bf1966"
+ISOLATION_REVISION = "e31b859458fb11606462c4b75d83e4d22e8fc6b0"
 REGISTRY = "ghcr.io/human-centered-computing/"
 BACKEND = "nextlife-java@sha256:ec4515918d2dd221f9a43030771d6d4a92a1369a1ad522d79f63db6a5e35ccea"
 FRONTENDS = {

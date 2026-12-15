@@ -19,3 +19,13 @@ test("reject unsupported characters, line breaks, paths and program switches", (
   assert.throws(() => build("example.edu", "Example $(id)", "install"));
   assert.throws(() => build("example.edu", "Example", "--server"));
 });
+
+test("independent institution requires two distinct unprivileged ports", () => {
+  const args = { httpPort: "19080", httpsPort: "19443" };
+  assert.match(build("hacettepe.edu.tr", "Hacettepe Üniversitesi", "install", args),
+    /--isolated --http-port 19080 --https-port 19443/);
+  assert.throws(() => build("hacettepe.edu.tr", "Example", "install",
+    { ...args, httpsPort: "443" }));
+  assert.throws(() => build("hacettepe.edu.tr", "Example", "install",
+    { ...args, httpsPort: "19080" }));
+});

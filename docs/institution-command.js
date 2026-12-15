@@ -4,14 +4,23 @@ const institutionLabel = /^[\p{L}\p{M}\p{N} .,'’()&_-]{1,120}$/u;
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const quote = value => "'" + value.replace(/'/g, "'\"'\"'") + "'";
 
-function institutionCommand(value, name, action) {
+function institutionCommand(value, name, action, isolated = null) {
   const domain = value.trim().toLowerCase().replace(/\.$/, "");
   const organization = name.trim();
   const parts = domain.split(".");
   if (domain.length > 244 || parts.length < 2 || !parts.every(x => label.test(x)) ||
       !/[a-z]/.test(parts.at(-1)) || !institutionLabel.test(organization) ||
       !["plan", "install"].includes(action)) throw new Error("Geçerli bir alan adı ve kurum adı girin.");
-  const args = "--domain " + quote(domain) + " --institution " + quote(organization) +
+  let isolation = "";
+  if (isolated !== null) {
+    const { httpPort, httpsPort } = isolated;
+    const validPort = p => /^[1-9][0-9]{3,4}$/.test(p) && Number(p) >= 1024 && Number(p) <= 65535;
+    if (!validPort(httpPort) || !validPort(httpsPort) || httpPort === httpsPort) {
+      throw new Error("Ayrı kurulum için 1024–65535 arasında iki farklı port girin.");
+    }
+    isolation = " --isolated --http-port " + httpPort + " --https-port " + httpsPort;
+  }
+  const args = "--domain " + quote(domain) + " --institution " + quote(organization) + isolation +
     (action === "plan" ? " --plan" : "");
   return [
     "(",
@@ -39,11 +48,20 @@ if (typeof document !== "undefined") {
   const result = document.getElementById("institution-command-output");
   const status = document.getElementById("institution-command-status");
   const copy = document.getElementById("institution-command-copy");
+  const isolation = document.getElementById("institution-isolated");
+  const isolationPorts = document.getElementById("institution-isolated-ports");
+  isolation?.addEventListener("change", () => {
+    isolationPorts.hidden = !isolation.checked;
+  });
   form?.addEventListener("submit", event => {
     event.preventDefault();
     try {
       result.textContent = institutionCommand(form.elements["institution-domain"].value,
-        form.elements["institution-name"].value, form.elements["institution-action"].value);
+        form.elements["institution-name"].value, form.elements["institution-action"].value,
+        form.elements["institution-isolated"].checked ? {
+          httpPort: form.elements["institution-http-port"].value,
+          httpsPort: form.elements["institution-https-port"].value,
+        } : null);
       result.hidden = false;
       copy.hidden = false;
       status.textContent = "Komut hazır. Hedef bilgisayarın terminaline yapıştırın.";
