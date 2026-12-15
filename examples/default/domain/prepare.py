@@ -15,6 +15,7 @@ import sys
 from render import DEFAULT_DOMAIN, base_domain, render
 
 HERE = Path(__file__).resolve().parent
+CORE_IMAGE = "ghcr.io/human-centered-computing/nextlife-java@sha256:ec4515918d2dd221f9a43030771d6d4a92a1369a1ad522d79f63db6a5e35ccea"
 
 
 def write_json(state, filename, value):
@@ -107,16 +108,19 @@ def read_operator(stream):
                                                 "additionalParameters": {}})}
 
 
-def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False, operator=None, *, guided_local=False):
+def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=False, operator=None, *, guided_local=False, core_only=False):
     project_name(project)
     domain = base_domain(domain)
+    if core_only and (stage1 or guided_local or not domain.endswith(".test") or str(listen_ip) != "127.0.0.1"
+                      or not project.startswith("test-nextlife-session-") or subnet is None):
+        raise ValueError("Core-only requires a fresh loopback session, a .test domain, and a private /24.")
     if guided_local and (not stage1 or not project.startswith("test-nextlife-session-") or str(listen_ip) != "127.0.0.1"):
         raise ValueError("Guided local setup requires a fresh loopback pilot.")
     if project.startswith("test-nextlife-") and (str(listen_ip) != "127.0.0.1" or (not domain.endswith(".test") and not guided_local)):
         raise ValueError("Test mode requires 127.0.0.1 and a reserved .test domain.")
     if stage1 and (not project.startswith("test-nextlife-session-") or subnet is None):
         raise ValueError("Stage 1 requires a fresh named loopback test project and explicit test subnet.")
-    if operator is not None and not stage1:
+    if operator is not None and not (stage1 or core_only):
         raise ValueError("Initial operator enrollment is limited to a fresh Stage 1 test.")
     plan = render(domain)
     check_certificate(certificate, key, plan["proxy"]["tlsHostnames"])
@@ -131,6 +135,23 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
         .replace("__IDENTITY_HOST__", plan["hosts"]["nextid"])
         .replace("__IDENTITY_ORIGIN__", plan["portal"]["auth"]["url"])
     )
+    if core_only:
+        backend = (
+            "  nextlife:\n"
+            f"    image: {CORE_IMAGE}\n"
+            "    platform: linux/amd64\n"
+            "    environment:\n"
+            "      NEXTLIFE_DOMAIN: nextlife.${NEXTLIFE_DOMAIN:?Run prepare.py first}\n"
+            '      NEXTLIFE_BACKEND_PORT: "8080"\n'
+            "    networks: [identity]\n"
+        )
+        compose = compose.replace("  gateway:\n", backend + "  gateway:\n")
+        compose = compose.replace("    depends_on: [nextid]", "    depends_on: [nextid, nextlife]")
+        routes = "".join(
+            f"  location = /api/nextlife/{key} {{ proxy_pass http://nextlife:8080; }}\n"
+            for key in ("health", "config")
+        )
+        config = config.replace("  location /api/ {", routes + "  location /api/ {")
     realm = plan["identity"]["realmPatch"]
     realm["clients"] = [{
         **realm.pop("client"),
@@ -180,7 +201,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
             "username": username, "enabled": True, "emailVerified": True,
             "firstName": "Local", "lastName": "Operator",
             "email": f"{username}@example.invalid",
-            "realmRoles": ["nextid.view", "nextrole.view", "nextlog.audit.view"],
+            "realmRoles": ["nextid.view", "nextrole.view", "nextlog.audit.view"] if stage1 else ["nextid.view"],
             "credentials": [credential],
         })
     runtime = {
@@ -192,7 +213,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
         "theme": {"provider": "nextdesign", "manifestUrl": "/api/nextdesign/theme",
                   "fallbackManifestUrl": "/assets/nextdesign/theme-manifest.json"},
     }
-    if guided_local:
+    if guided_local or core_only:
         # NextDesign already ships the shared landing and shell; do not select the minimal pilot UI.
         runtime.pop("deploymentMode", None)
     catalog = {
@@ -227,6 +248,8 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
     (state / "compose.env").chmod(0o600)
     if subnet is not None:
         network_override(state, subnet, stage1)
+    if core_only:
+        (state / "core-only.bundle").touch(mode=0o600, exist_ok=False)
     if guided_local:
         (state / "guided-local-domain").write_text(domain+"\n", encoding="ascii")
     if project.startswith("test-nextlife-"):
@@ -245,13 +268,14 @@ def main():
     parser.add_argument("--project", default="hc-nextlife-domain",
                         type=project_name)
     parser.add_argument("--stage1", action="store_true")
+    parser.add_argument("--core-only", action="store_true", help="isolated exact-three candidate; no optional modules")
     parser.add_argument("--operator-stdin", action="store_true", help="test-only initial operator JSON on stdin")
     args = parser.parse_args()
     try:
-        if args.operator_stdin and not args.stage1:
-            raise ValueError("Operator enrollment requires --stage1.")
+        if args.operator_stdin and not (args.stage1 or args.core_only):
+            raise ValueError("Operator enrollment requires --stage1 or --core-only.")
         operator = read_operator(sys.stdin) if args.operator_stdin else None
-        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project, args.stage1, operator)
+        prepare(args.state, args.domain, args.cert, args.key, args.listen_ip, args.network_cidr, args.project, args.stage1, operator, core_only=args.core_only)
     except subprocess.CalledProcessError:
         parser.exit(1, "OpenSSL could not validate the supplied TLS files. See README.\n")
     except (ValueError, OSError) as err:
