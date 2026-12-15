@@ -228,7 +228,10 @@ def verify_browser_address(url, plan, attempts=5):
                     and health.get("status") == "ok" and runtime.get("auth", {}).get("url") == expected_identity
                     and frontend.get("provider") == "nextdesign"):
                 return
-        except (subprocess.CalledProcessError, ValueError):
+        except subprocess.CalledProcessError as error:
+            if error.returncode in (51, 60, 77, 83, 90, 91):
+                raise ValueError(f"HTTPS trust failed for {url}. Use a valid certificate trusted by the target browser; no certificate check was bypassed.") from error
+        except ValueError:
             pass
         if attempt + 1 < attempts:
             time.sleep(2)
