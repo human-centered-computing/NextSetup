@@ -193,15 +193,22 @@ def execute(args):
     current = profile.read_text() if profile.exists() else None
     if current is not None and current != new_profile and not (args.update or args.check):
         raise ValueError("An installation profile already exists. Use --update to change it.")
-    if args.update and current != new_profile:
-        write_private(state / "previous-install.env", current)
-        write_private(state / "previous-institution.json", prior.read_text())
-    write_private(prior, json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
-    write_private(profile, new_profile)
-    env = {**os.environ, "NEXTLIFE_INSTALL_FILE": str(profile)}
-    run(["bash", str(src / "run.sh"), "check"], cwd=src, env=env)
-    if not args.check:
-        run(["bash", str(src / "run.sh"), "up"], cwd=src, env=env)
+    with tempfile.TemporaryDirectory(prefix="candidate-", dir=state) as tmp:
+        staged = Path(tmp) / "install.env"
+        write_private(staged, new_profile)
+        env = {**os.environ, "NEXTLIFE_INSTALL_FILE": str(staged)}
+        run(["bash", str(src / "run.sh"), "check"], cwd=src, env=env)
+        if args.check and current is not None:
+            write_private(state / "candidate-install.env", new_profile)
+            print("Existing profile unchanged. Checked candidate: " + str(state / "candidate-install.env"))
+            return
+        if args.update and current != new_profile:
+            write_private(state / "previous-install.env", current)
+            write_private(state / "previous-institution.json", prior.read_text())
+        if not args.check:
+            run(["bash", str(src / "run.sh"), "up"], cwd=src, env=env)
+        write_private(prior, json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
+        write_private(profile, new_profile)
     print("Core profile: " + str(profile))
     print("Institution defaults: " + str(prior))
     if not args.server:
