@@ -141,7 +141,7 @@ def write_private(path, content):
             temp_path.unlink(missing_ok=True)
 
 
-def ensure_same_stack(portal):
+def ensure_same_stack(portal, managed=False):
     existing = run(["docker", "ps", "-a", "--filter", "name=^/nextlife-java-split-nextlife-1$",
                     "--format", "{{.ID}}"], capture_output=True).stdout.strip()
     if existing:
@@ -149,6 +149,8 @@ def ensure_same_stack(portal):
                        existing], capture_output=True).stdout
         if f"NEXTLIFE_DOMAIN={portal}" not in current.splitlines():
             raise ValueError("A different NextLife domain already uses this Docker stack. It was not changed.")
+        if not managed:
+            raise ValueError("An existing NextLife stack is not managed by this profile. It was not changed.")
 
 
 def execute(args):
@@ -184,7 +186,7 @@ def execute(args):
     if not endpoint.startswith(("unix://", "npipe://")):
         raise ValueError("Choose the Docker context on the machine where you run this installer.")
     if not args.check:
-        ensure_same_stack(plan["portalDomain"])
+        ensure_same_stack(plan["portalDomain"], prior.is_file() and profile.is_file())
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     if state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
         raise ValueError("The state directory must belong to you with mode 0700.")

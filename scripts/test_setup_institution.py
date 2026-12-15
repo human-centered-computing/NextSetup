@@ -63,6 +63,14 @@ class InstitutionSetupTests(unittest.TestCase):
                 setup.ensure_same_stack("nextlife.new.example")
             self.assertEqual(runner.call_count, 2)
 
+    def test_existing_unmanaged_same_domain_is_not_replaced(self):
+        with patch.object(setup, "run", side_effect=[
+            subprocess.CompletedProcess([], 0, "container-id\n"),
+            subprocess.CompletedProcess([], 0, "NEXTLIFE_DOMAIN=nextlife.x.example\n"),
+        ]):
+            with self.assertRaisesRegex(ValueError, "not managed"):
+                setup.ensure_same_stack("nextlife.x.example")
+
     def test_plan_without_docker(self):
         out = subprocess.check_output([sys.executable, str(SCRIPT), "--plan", "--domain", "x.example",
                                        "--institution", "Example"], text=True)
