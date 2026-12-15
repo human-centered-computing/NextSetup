@@ -17,6 +17,7 @@ jobs:
           python3 -m unittest discover -s examples/default/domain -q
           python3 -m unittest discover -s bootstrap -p test_guided_review.py -q
           node --check bootstrap/guided.js
+          node --test bootstrap/test_module_cards.cjs
       - name: Archive only the reviewed versioned installer files
         run: |
           mkdir out

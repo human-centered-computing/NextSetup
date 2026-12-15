@@ -28,3 +28,17 @@
 
 .assistant-command{display:inline-flex;align-items:center;gap:.55rem;font-weight:700;padding:.7rem 1rem}
 .setup-support [hidden]{display:none!important}
+
+/* Match the NextDesign menu taxonomy; reorganize the setup canvas, not the menu. */
+main:has(#module-selection:not([hidden])), main.module-preview{width:min(100%,1080px)}
+#module-selection{background:#f4f8f9;border-color:#d4e2e7}
+.module-summary{display:inline-block;border-radius:14px;background:#dbecee;color:#143a46;font-weight:700;padding:4px 11px;margin:0 0 16px}
+.module-category{padding:0;background:transparent;border:0;margin-bottom:21px}
+.module-category-title{font-size:1.06rem;margin:0 0 8px;color:#234d58}
+.module-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:10px;margin:0;padding:0;list-style:none}
+.module-card{min-width:0;display:flex;align-items:start;flex-direction:column;gap:8px;border:1px solid #cbdce1;border-radius:12px;background:#fff;padding:12px;box-shadow:0 5px 15px #123a4810}
+.module-card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.module-card-title{overflow-wrap:anywhere}
+.module-card-icon{display:grid;place-items:center;min-width:30px;min-height:30px;border-radius:8px;background:#e1eff2;color:#16475a;font-size:.78rem;font-weight:750}
+.module-card-note{margin:0;color:#4a5361;font-size:.88rem}
+.module-preview .preview-banner{padding:12px 14px;border-inline-start:3px solid #8e2637;background:#fff4f4;color:#6a2437}

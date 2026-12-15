@@ -24,3 +24,19 @@ bypass authentication or equate a health check with a sign-in test.
 A future runtime controller must reject stop/remove of any required module and
 must preserve volumes during upgrades. The guided prototype does not expose
 runtime mutation endpoints or perform any upgrade.
+
+## Review the setup design without installing
+
+From the NextSetup repository, run:
+
+```sh
+python3 bootstrap/render-module-preview.py --language tr > nextsetup-review.html
+```
+
+Open the resulting file in your browser. Use `--language en` for English.
+The file uses the same renderer and initial module status as the guided
+wizard. It is self-contained: opening it downloads nothing, asks for no
+credentials and does not contact Docker. The six category labels match
+the NextDesign menu and active catalogue (source snapshot `9a55a2b`);
+NextLife itself is shown in Analysis & System as the foundation of the
+installation rather than a separate NextDesign menu module.

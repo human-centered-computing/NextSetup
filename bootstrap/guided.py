@@ -32,6 +32,7 @@ class GuidedHandler(Handler):
             return
         assets = {
             "/": ("guided.html", "text/html; charset=utf-8"),
+            "/module-cards.js": ("module-cards.js", "text/javascript; charset=utf-8"),
             "/guided.js": ("guided.js", "text/javascript; charset=utf-8"),
             "/remote-linux.js": ("remote-linux.js", "text/javascript; charset=utf-8"),
             "/setup-summary.js": ("setup-summary.js", "text/javascript; charset=utf-8"),

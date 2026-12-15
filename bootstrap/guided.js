@@ -231,29 +231,10 @@ function renderModuleReview(){
   const launch=el("open-twenty-core");
   launch.hidden=true;launch.removeAttribute("href");
   if (!review) return;
-    el("module-required").replaceChildren();
-    const tr=language()==="tr";
-    const states=tr?{
-      not_started:"Başlamadı",error:"Hata",fetching:"İndiriliyor",installing:"Kuruluyor",checking:"Denetleniyor",healthy:"Sağlıklı"
-    }:{
-      not_started:"Not started",error:"Error",fetching:"Downloading",installing:"Installing",checking:"Checking",healthy:"Healthy"
-    };
-    const blockers=tr?{
-      REGISTRY_IMAGE_UNVERIFIED:"GitHub imajı doğrulanmadı",JAVA_RUNTIME_UNVERIFIED:"Java imajı ve çalışma testi doğrulanmadı"
-    }:{
-      REGISTRY_IMAGE_UNVERIFIED:"GitHub image not verified",JAVA_RUNTIME_UNVERIFIED:"Java image and runtime not verified"
-    };
-    const badges={not_started:"failed",error:"failed",fetching:"downloading",installing:"starting",checking:"checking",healthy:"ready"};
-    for (const item of review.progress){
-      const row=document.createElement("li"), badge=document.createElement("span");
-      badge.className="progress-badge";
-      badge.dataset.state=badges[item.phase]||"failed";
-      badge.textContent=states[item.phase]||states.error;
-      row.append(item.module+" ",badge);
-      if (Object.hasOwn(blockers,item.blocker))row.append(" · "+blockers[item.blocker]);
-      el("module-required").append(row);
-    }
-
+  const tr=language()==="tr";
+  nextSetupModuleCards.render(el("module-required"),review.progress,language());
+  const healthy=review.progress.filter(item=>item.phase==="healthy").length;
+  el("module-summary").textContent=tr?healthy+" / 20 sağlıklı":healthy+" / 20 healthy";
   // Only the paired backend may assert readiness; a legacy smoke result never
   // flows through this route. Protected /home handles normal NextID sign-in.
   const host=el("module-address").textContent;
