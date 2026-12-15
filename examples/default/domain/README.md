@@ -155,7 +155,10 @@ do not reuse another installation's subnet. If a different bundle path is
 not supplied, test state is stored under the dedicated `nextlife/test-default`
 directory in the XDG data location. It cannot resume an existing normal bundle.
 
-### Exact-five Default validation candidate (local only)
+### Supplemental five-module smoke fixture (local only)
+
+This fixture is not a Default installation: it covers 5 of the 20 required modules.
+It cannot grant guided readiness or enable the NextLife launch action.
 
 `prepare.py --core-only` renders the pinned Java NextLife, the Angular NextDesign
 gateway, generic NextID, NextRole and NextLog. It uses separate PostgreSQL

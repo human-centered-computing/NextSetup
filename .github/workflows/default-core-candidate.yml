@@ -1,4 +1,4 @@
-name: Package the Default five-module candidate
+name: Package the supplemental five-module smoke fixture
 on:
   workflow_dispatch:
 permissions:
@@ -21,7 +21,7 @@ jobs:
         run: |
           mkdir out
           git archive --format=tar.gz --prefix=nextsetup-default-core/ \
-            --output="out/nextsetup-default-core-candidate.tar.gz" HEAD \
+            --output="out/nextsetup-five-module-smoke-fixture.tar.gz" HEAD \
             examples/default/domain/README.md \
             examples/default/domain/prepare.py \
             examples/default/domain/render.py \
@@ -29,11 +29,11 @@ jobs:
             examples/default/domain/gateway.conf \
             examples/default/domain/compose.yaml \
             examples/default/domain/compose.stage1.yaml
-          (cd out && sha256sum nextsetup-default-core-candidate.tar.gz > SHA256SUMS)
+          (cd out && sha256sum nextsetup-five-module-smoke-fixture.tar.gz > SHA256SUMS)
       - name: Upload test candidate (not a release or deploy)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: nextsetup-default-core-candidate
+          name: nextsetup-five-module-smoke-fixture
           path: out/
           if-no-files-found: error
           retention-days: 7

@@ -217,8 +217,8 @@ function renderHarranSource(){
 const harranSelected=()=>pick()==="organizations"&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
 let modulePolicy=null, moduleReview=null, moduleRequest=0;
 const moduleWords={
- en:["Choose modules","Required","Recommended (opt in)","Review my selection","Back","No recommended modules are selected automatically.","No services or images were started or downloaded. This release has no verified runtime for the selected modules.","Could not review the module selection. Nothing started.","No additional modules selected."],
- tr:["Modülleri seç","Zorunlu","Önerilen (isteğe bağlı)","Seçimimi incele","Geri","Önerilen modüllerin hiçbiri otomatik seçilmez.","Hiçbir servis başlatılmadı veya imaj indirilmedi. Bu sürümde seçilen modüller için doğrulanmış kurulum paketi yok.","Modül seçimi incelenemedi. Hiçbir şey başlatılmadı.","Ek modül seçilmedi."]
+ en:["Choose modules","Required","Optional modules","Review my selection","Back","No optional modules are currently verified for this installer.","No services or images were started or downloaded. This release has no verified runtime for the selected modules.","Could not review the module selection. Nothing started.","No additional modules selected."],
+ tr:["Modülleri seç","Zorunlu","İsteğe bağlı modüller","Seçimimi incele","Geri","Şu anda bu kurucu için doğrulanmış isteğe bağlı modül yok.","Hiçbir servis başlatılmadı veya imaj indirilmedi. Bu sürümde seçilen modüller için doğrulanmış kurulum paketi yok.","Modül seçimi incelenemedi. Hiçbir şey başlatılmadı.","Ek modül seçilmedi."]
 };
 function renderModuleReview(){
   if(el("module-selection").hidden)return;
@@ -227,6 +227,45 @@ function renderModuleReview(){
     .forEach((id,index)=>{el(id).textContent=words[index];});
   el("module-selection-status").textContent=moduleReview===false?words[7]:moduleReview?
     (moduleReview.requested.join(", ")||words[8])+" "+words[6]:modulePolicy?words[5]:words[7];
+  const review=moduleReview||modulePolicy;
+  const launch=el("open-twenty-core");
+  launch.hidden=true;launch.removeAttribute("href");
+  if (!review) return;
+    el("module-required").replaceChildren();
+    const tr=language()==="tr";
+    const states=tr?{
+      not_started:"Başlamadı",error:"Hata",fetching:"İndiriliyor",installing:"Kuruluyor",checking:"Denetleniyor",healthy:"Sağlıklı"
+    }:{
+      not_started:"Not started",error:"Error",fetching:"Downloading",installing:"Installing",checking:"Checking",healthy:"Healthy"
+    };
+    const blockers=tr?{
+      REGISTRY_IMAGE_UNVERIFIED:"GitHub imajı doğrulanmadı",JAVA_RUNTIME_UNVERIFIED:"Java imajı ve çalışma testi doğrulanmadı"
+    }:{
+      REGISTRY_IMAGE_UNVERIFIED:"GitHub image not verified",JAVA_RUNTIME_UNVERIFIED:"Java image and runtime not verified"
+    };
+    const badges={not_started:"failed",error:"failed",fetching:"downloading",installing:"starting",checking:"checking",healthy:"ready"};
+    for (const item of review.progress){
+      const row=document.createElement("li"), badge=document.createElement("span");
+      badge.className="progress-badge";
+      badge.dataset.state=badges[item.phase]||"failed";
+      badge.textContent=states[item.phase]||states.error;
+      row.append(item.module+" ",badge);
+      if (Object.hasOwn(blockers,item.blocker))row.append(" · "+blockers[item.blocker]);
+      el("module-required").append(row);
+    }
+
+  // Only the paired backend may assert readiness; a legacy smoke result never
+  // flows through this route. Protected /home handles normal NextID sign-in.
+  const host=el("module-address").textContent;
+  if (review.canOpenNextLife===true && review.required.length===20 && review.progress.length===20
+      && new Set(review.progress.map(item=>item.module)).size===20
+      && review.progress.every(item=>item.phase==="healthy"&&review.required.includes(item.module))
+      && host.startsWith("nextlife.") && domainPattern.test(host)) {
+    launch.href="https://"+host+"/home";
+    launch.textContent=tr?"NextLife’ı aç ve NextID ile giriş yap":"Open NextLife and sign in with NextID";
+    launch.hidden=false;
+  }
+
 }
 async function openModuleSelection(host){
   const request=++moduleRequest;
@@ -242,11 +281,7 @@ async function openModuleSelection(host){
     const policy=await json("/api/module-selection");
     if (request!==moduleRequest)return;
     modulePolicy=policy;
-    for (const name of policy.required){
-      const row=document.createElement("li");
-      row.textContent=name;el("module-required").append(row);
-    }
-    for (const name of policy.recommended){
+    for (const name of policy.optional){
       const label=document.createElement("label"), input=document.createElement("input");
       label.className="profile-option";
       input.type="checkbox";input.value=name;
@@ -295,7 +330,7 @@ function renderInstitutionReadiness(){
 }
 const readinessMessages = {
   en: {
-    SELECTED_RUNTIME_NOT_VERIFIED: "The existing Harran source preset includes additional modules. It will not start from this wizard.",
+    SELECTED_RUNTIME_NOT_VERIFIED: "The existing Harran source preset has not verified all 20 required modules. It will not start from this wizard.",
     CHECKING: "Checking the private NextConfig release…",
     REFERENCE_ONLY: "This institution is listed for reference only.",
     NEXTCONFIG_UNAVAILABLE: "NextConfig could not be read. Check your GitHub sign-in and repository access.",
@@ -305,7 +340,7 @@ const readinessMessages = {
     RUNTIME_NOT_VERIFIED: "The image list is present, but the runnable Harran package is not yet verified."
   },
   tr: {
-    SELECTED_RUNTIME_NOT_VERIFIED: "Mevcut Harran kaynak paketi ek modüller içeriyor. Bu sihirbaz paketi başlatmayacak.",
+    SELECTED_RUNTIME_NOT_VERIFIED: "Mevcut Harran kaynak paketi 20 zorunlu modülün tamamını doğrulamıyor. Bu sihirbaz paketi başlatmayacak.",
     CHECKING: "Özel NextConfig kurulum paketi kontrol ediliyor…",
     REFERENCE_ONLY: "Bu kurum yalnızca katalog örneği olarak listeleniyor.",
     NEXTCONFIG_UNAVAILABLE: "NextConfig okunamadı. GitHub oturumunuzu ve depo erişiminizi kontrol edin.",

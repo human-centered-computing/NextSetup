@@ -74,17 +74,32 @@ class ReviewGateTest(unittest.TestCase):
                 conn.close()
         status, policy = request("GET")
         self.assertEqual(status, 200)
-        self.assertEqual(policy["required"], ["NextLife", "NextDesign", "NextID", "NextRole", "NextLog"])
+        self.assertEqual(len(set(policy["required"])), 20)
+        self.assertIn("NextAgora", policy["required"])
         self.assertEqual(policy["requested"], [])
         self.assertEqual(policy["optional"], [])
-        self.assertEqual(len(set(policy["recommended"])), 14)
-        self.assertNotIn("NextLog", policy["recommended"])
+        self.assertEqual(policy["recommended"], [])
         self.assertFalse(policy["canStart"])
-        for selection in (["NextRole"], ["NextAI","NextAI"], ["external"], [{}]):
+        self.assertFalse(policy["canOpenNextLife"])
+        self.assertEqual({(row["phase"], row["color"]) for row in policy["progress"]}, {("not_started", "red")})
+        by_module = {row["module"]: row["blocker"] for row in policy["progress"]}
+        self.assertEqual(by_module["NextAgora"], "REGISTRY_IMAGE_UNVERIFIED")
+        self.assertEqual(by_module["NextShield"], "JAVA_RUNTIME_UNVERIFIED")
+        for selection in (["NextRole"], ["NextAI"], ["NextAgora"], ["external"], [{}]):
             self.assertEqual(request("POST", json.dumps({"requested":selection}))[0], 422)
-        status, review = request("POST", '{"requested":["NextAI","NextShield"]}')
+        status, review = request("POST", '{"requested":[]}')
         self.assertEqual(status, 200)
-        self.assertEqual(review["requested"], ["NextAI", "NextShield"])
+        self.assertEqual(review["requested"], [])
         self.assertFalse(review["canStart"])
         self.assertEqual(review["readiness"], "SELECTED_RUNTIME_NOT_VERIFIED")
         self.assertEqual(self.post("module-selection", paired=False), 403)
+        for route in ("module/remove", "module/stop", "module/upgrade"):
+            self.assertEqual(self.post(route), 404)
+
+    def test_required_module_mutation_guard_is_non_destructive(self):
+        from module_selection import REQUIRED, maintain_module
+        for name in REQUIRED:
+            self.assertEqual(maintain_module(name, "upgrade"), {"preserveVolumes": True})
+            for action in ("stop", "remove"):
+                with self.assertRaises(ValueError):
+                    maintain_module(name, action)
