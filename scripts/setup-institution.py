@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Prepare the pinned NextLife/Docker bootstrap for one institution."""
+import argparse
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import ssl
+import subprocess
+import tempfile
+
+SOURCE = "https://github.com/human-centered-computing/nextlife.git"
+REVISION = "007d712d12a050c4ea0a838c7a2b623b23fb7baf"
+REGISTRY = "ghcr.io/human-centered-computing/"
+BACKEND = "nextlife-java@sha256:ec4515918d2dd221f9a43030771d6d4a92a1369a1ad522d79f63db6a5e35ccea"
+FRONTENDS = {
+    "default": "nextdesign-frontend@sha256:244bb432a5774c06f380650f27a297ad1a6521127977401633457a850fbcd984",
+    "harran": "nextdesign-frontend@sha256:8e2dd5e3ef36c5f1da52e81655342aeb644f0b24d10faceff36c704045e6b6a4",
+}
+LANGUAGES = ["en", "tr", "de", "ar", "ku", "es", "ja", "zh-CN", "fr", "ru"]
+MODULES = (
+    "NextID", "NextRole", "NextLog", "NextSupport", "NextVoice", "NextOrg",
+    "NextProject", "NextResult", "NextAI", "NextShield", "NextDeveloper",
+    "NextHuman", "NextContribution", "NextLedger", "NextNotify", "NextStorage", "NextVote",
+)
+LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+DNS = re.compile(rf"(?=.{{1,253}}\Z)(?:{LABEL}\.)+{LABEL}\Z")
+
+
+def domain_name(value):
+    value = value.strip().lower().rstrip(".")
+    if not DNS.fullmatch(value) or not re.search(r"[a-z]", value.split(".")[-1]):
+        raise ValueError("Enter a DNS name, without a URL, port or path.")
+    return value
+
+
+def build_plan(domain, institution, server=False):
+    entered = domain_name(domain)
+    root = entered.removeprefix("nextlife.")
+    root = domain_name(root)
+    portal = domain_name("nextlife." + root)
+    identity = domain_name("nextid." + root)
+    institution = institution.strip()
+    if not 1 <= len(institution) <= 120 or not institution.isprintable():
+        raise ValueError("Enter a printable institution name (1–120 characters).")
+    profile = "harran" if root == "harran.edu.tr" else "default"
+    return {
+        "schemaVersion": 1,
+        "institutionName": institution,
+        "institutionDomain": root,
+        "portalDomain": portal,
+        "identityDomain": identity,
+        "profile": profile,
+        "deployment": "server" if server else "local",
+        "installerCommit": REVISION,
+        "language": {"default": "en", "standardLanguages": LANGUAGES},
+        "identity": {"realm": "nextlife", "portalClient": "nextlife-web", "automaticOperatorEnrollment": False},
+        "images": {"NextLife": REGISTRY + BACKEND, "NextDesign": REGISTRY + FRONTENDS[profile]},
+        "modules": {**dict.fromkeys(MODULES, "requires-verified-institution-profile"),
+                    "NextLife": "bootstrap-enabled", "NextDesign": "bootstrap-enabled"},
+        "operations": {"install": "NextSetup", "addModule": "NextSetup", "update": "NextSetup",
+                       "monitor": "NextMonitor", "monitorCanModify": False},
+        "moduleSelection": {"defaults": ["NextLife", "NextDesign", *MODULES[:-2]],
+                            "optional": list(MODULES[-2:]), "requested": []},
+        "data": {"reuseExistingVolumes": True, "copyInstitutionData": False, "externalAiEnabled": False},
+    }
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, check=True, text=True, **kwargs)
+
+
+def certificate_paths(cert, key, host, server):
+    if bool(cert) != bool(key) or (server and not cert):
+        raise ValueError("Supply both the TLS certificate and its private key; server mode requires HTTPS.")
+    if not cert:
+        return None
+    paths = [str(Path(p).expanduser().resolve(strict=True)) for p in (cert, key)]
+    if any(not Path(p).is_file() or not p.isprintable() or "$" in p or any(x in p for x in ('"', "'", "#", "\\")) for p in paths):
+        raise ValueError("Use regular TLS files with uncomplicated absolute paths.")
+    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(*paths)
+    run(["openssl", "x509", "-in", paths[0], "-noout", "-checkend", "0"], capture_output=True)
+    details = run(["openssl", "x509", "-in", paths[0], "-noout", "-text"], capture_output=True).stdout
+    ext = re.search(r"X509v3 Subject Alternative Name:\s*\n\s*([^\n]+)", details)
+    names = [name.lower() for name in re.findall(r"DNS:([^,\s]+)", ext[1], re.IGNORECASE)] if ext else []
+    if host not in names and "*." + host.partition(".")[2] not in names:
+        raise ValueError("The certificate does not cover the portal hostname.")
+    return paths
+
+
+def configure(plan, tls):
+    env = {
+        "NEXTLIFE_DOMAIN": plan["portalDomain"],
+        "NEXTLIFE_NEXTID_DOMAIN": plan["identityDomain"],
+        "NEXTLIFE_HTTP_PORT": "18088",
+        "NEXTDESIGN_BRANDING": plan["profile"],
+        "NEXTLIFE_BACKEND_IMAGE": plan["images"]["NextLife"],
+        "NEXTDESIGN_FRONTEND_IMAGE": plan["images"]["NextDesign"],
+    }
+    if tls:
+        env.update(NEXTLIFE_TLS_BIND="0.0.0.0" if plan["deployment"] == "server" else "127.0.0.1",
+                   NEXTLIFE_TLS_PORT="443", NEXTLIFE_TLS_CERT=tls[0], NEXTLIFE_TLS_KEY=tls[1])
+    return "".join(f"{key}={value}\n" for key, value in env.items())
+
+
+def verified_checkout(path):
+    head = run(["git", "-C", str(path), "rev-parse", "HEAD"], capture_output=True).stdout.strip()
+    dirty = run(["git", "-C", str(path), "status", "--porcelain", "--untracked-files=no"], capture_output=True).stdout
+    if head != REVISION or dirty or not (path / "run.sh").is_file():
+        raise ValueError("An unchanged, pinned NextLife installer checkout is required.")
+    return path
+
+
+def checkout(state, explicit):
+    if explicit:
+        return verified_checkout(Path(explicit).resolve(strict=True))
+    dest = state / "installers" / REVISION
+    dest.parent.mkdir(mode=0o700, exist_ok=True)
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(dir=state) as temp:
+            work = Path(temp) / "installer"
+            run(["git", "init", "-q", str(work)])
+            run(["git", "-C", str(work), "fetch", "--depth=1", SOURCE, REVISION])
+            run(["git", "-C", str(work), "checkout", "--detach", "FETCH_HEAD"])
+            verified_checkout(work).rename(dest)
+    return verified_checkout(dest)
+
+
+def write_private(path, content):
+    if path.is_symlink():
+        raise ValueError("Refusing a symbolic link for a setup file.")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temp:
+        temp_path = Path(temp.name)
+        try:
+            temp.write(content)
+            temp.flush()
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+
+def ensure_same_stack(portal, managed=False):
+    existing = run(["docker", "ps", "-a", "--filter", "name=^/nextlife-java-split-nextlife-1$",
+                    "--format", "{{.ID}}"], capture_output=True).stdout.strip()
+    if existing:
+        current = run(["docker", "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}",
+                       existing], capture_output=True).stdout
+        if f"NEXTLIFE_DOMAIN={portal}" not in current.splitlines():
+            raise ValueError("A different NextLife domain already uses this Docker stack. It was not changed.")
+        if not managed:
+            raise ValueError("An existing NextLife stack is not managed by this profile. It was not changed.")
+
+
+def execute(args):
+    plan = build_plan(args.domain, args.institution, args.server)
+    plan["moduleSelection"]["requested"] = list(dict.fromkeys(args.module))
+    if args.plan:
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+        return
+    if args.module:
+        raise ValueError("A verified institution image profile is not available for the requested optional modules. No services were changed; use --plan to inspect the selection.")
+    state = Path(args.state).expanduser() if args.state else Path.home() / ".config" / "nextlife" / plan["institutionDomain"]
+    state = state.absolute()
+    prior = state / "institution.json"
+    if state.is_symlink() or prior.is_symlink():
+        raise ValueError("Use a private, real state directory.")
+    if prior.exists() and json.loads(prior.read_text())["portalDomain"] != plan["portalDomain"]:
+        raise ValueError("The state directory belongs to a different institution.")
+    profile = state / "install.env"
+    if profile.is_symlink():
+        raise ValueError("Refusing a symbolic link for the existing installation profile.")
+    if args.update and not (prior.is_file() and profile.is_file()):
+        raise ValueError("Update requires an existing NextSetup profile for this domain.")
+    tls = certificate_paths(args.cert, args.key, plan["portalDomain"], args.server)
+    if args.server:
+        addresses = {ipaddress.ip_address(x[4][0]) for x in socket.getaddrinfo(plan["portalDomain"], 443)}
+        if not any(not (p.is_loopback or p.is_unspecified or p.is_link_local) for p in addresses):
+            raise ValueError("The portal DNS must resolve to a non-loopback server address.")
+    run(["docker", "compose", "version"], capture_output=True)
+    endpoint = os.environ.get("DOCKER_HOST") or run(
+        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+        capture_output=True,
+    ).stdout.strip()
+    if not endpoint.startswith(("unix://", "npipe://")):
+        raise ValueError("Choose the Docker context on the machine where you run this installer.")
+    if not args.check:
+        ensure_same_stack(plan["portalDomain"], prior.is_file() and profile.is_file())
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        raise ValueError("The state directory must belong to you with mode 0700.")
+    src = checkout(state, args.nextlife)
+    new_profile = configure(plan, tls)
+    current = profile.read_text() if profile.exists() else None
+    if current is not None and current != new_profile and not (args.update or args.check):
+        raise ValueError("An installation profile already exists. Use --update to change it.")
+    with tempfile.TemporaryDirectory(prefix="candidate-", dir=state) as tmp:
+        staged = Path(tmp) / "install.env"
+        write_private(staged, new_profile)
+        env = {**os.environ, "NEXTLIFE_INSTALL_FILE": str(staged)}
+        run(["bash", str(src / "run.sh"), "check"], cwd=src, env=env)
+        if args.check and current is not None:
+            write_private(state / "candidate-install.env", new_profile)
+            print("Existing profile unchanged. Checked candidate: " + str(state / "candidate-install.env"))
+            return
+        if args.update and current != new_profile:
+            write_private(state / "previous-install.env", current)
+            write_private(state / "previous-institution.json", prior.read_text())
+        if not args.check:
+            run(["bash", str(src / "run.sh"), "up"], cwd=src, env=env)
+        write_private(prior, json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
+        write_private(profile, new_profile)
+    print("Core profile: " + str(profile))
+    print("Institution defaults: " + str(prior))
+    if not args.server:
+        print("Local host mapping (configure separately): 127.0.0.1 " + plan["portalDomain"])
+    print("NextID and module routes require independent acceptance.")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--domain", required=True, help="Institution base domain (or nextlife.<base>)")
+    p.add_argument("--institution", required=True, help="Institution display name saved in the private profile")
+    p.add_argument("--state")
+    p.add_argument("--nextlife", help="Use an existing checkout at the pinned installer commit")
+    p.add_argument("--cert")
+    p.add_argument("--key")
+    p.add_argument("--server", action="store_true")
+    p.add_argument("--module", action="append", choices=MODULES[-2:], default=[],
+                   help="Select an optional module to include in the plan")
+
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--plan", action="store_true", help="Print the plan without Docker or filesystem writes")
+    modes.add_argument("--check", action="store_true", help="Prepare and validate without starting services")
+    modes.add_argument("--update", action="store_true", help="Apply the pinned core release to an existing installation")
+    try:
+        execute(p.parse_args())
+    except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
+        p.exit(1, f"NextSetup: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

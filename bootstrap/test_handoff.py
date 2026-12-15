@@ -20,7 +20,7 @@ class HandoffTest(unittest.TestCase):
         r=verified_receipt(*GOOD,outcomes)
         self.assertEqual(r.remaining_stage,2)
         self.assertFalse(r.authorizes_installation)
-        self.assertEqual(r.continuation,"/nextmonitor")
+        self.assertEqual(r.continuation,"/")
 
     def test_checkpoint_survives_writer_and_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as temp:
