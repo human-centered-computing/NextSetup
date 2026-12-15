@@ -21,8 +21,8 @@ ISOLATION_REVISION = "e31b859458fb11606462c4b75d83e4d22e8fc6b0"
 REGISTRY = "ghcr.io/human-centered-computing/"
 BACKEND = "nextlife-java@sha256:ec4515918d2dd221f9a43030771d6d4a92a1369a1ad522d79f63db6a5e35ccea"
 FRONTENDS = {
-    "default": "nextdesign-frontend@sha256:244bb432a5774c06f380650f27a297ad1a6521127977401633457a850fbcd984",
-    "harran": "nextdesign-frontend@sha256:8e2dd5e3ef36c5f1da52e81655342aeb644f0b24d10faceff36c704045e6b6a4",
+    "default": "nextdesign-frontend@sha256:a2314f397ed627b94030ecd7a049c005bd84fadbdf3a13f07edc1104fe752c8d",
+    "harran": "nextdesign-frontend@sha256:806df31a092fa88f6b9dd09ea2bc7bd81a25b21921bf6763137c45af03cf7227",
 }
 LANGUAGES = ["en", "tr", "de", "ar", "ku", "es", "ja", "zh-CN", "fr", "ru"]
 MODULES = (
@@ -171,7 +171,7 @@ def resolved_addresses(host):
 
 
 def local_hosts_mapping(plan):
-    if plan["deployment"] != "local" or sys.platform not in ("darwin", "linux"):
+    if plan["deployment"] != "local" or sys.platform not in ("darwin", "linux") or "microsoft" in os.uname().release.lower():
         raise ValueError("Automatic local mapping is available only for explicitly selected local Mac/Linux installs.")
     host = domain_name(plan["portalDomain"])
     bind = ipaddress.IPv4Address(plan.get("isolation", {}).get("bind", "127.0.0.1"))
@@ -213,7 +213,7 @@ def verify_resolution(plan, server_address=None):
     return expected
 
 
-def verify_browser_address(url, plan, attempts=5):
+def verify_browser_address(url, plan, attempts=5, require_current_frontend=False):
     expected_identity = "https://" + plan["identityDomain"]
     for attempt in range(attempts):
         try:
@@ -226,7 +226,8 @@ def verify_browser_address(url, plan, attempts=5):
             frontend = json.loads(get("assets/frontend-version.json"))
             if ("<html" in html.lower() and health.get("service") == "nextlife"
                     and health.get("status") == "ok" and runtime.get("auth", {}).get("url") == expected_identity
-                    and frontend.get("provider") == "nextdesign"):
+                    and frontend.get("provider") == "nextdesign"
+                    and (not require_current_frontend or frontend.get("revision") == "30e23243998cd5e204d947ff7d83d8bf27572445")):
                 return
         except subprocess.CalledProcessError as error:
             if error.returncode in (51, 60, 77, 83, 90, 91):
@@ -343,7 +344,7 @@ def execute(args):
                 write_private(prior, json.dumps(pending, ensure_ascii=False, indent=2) + "\n")
                 write_private(profile, new_profile)
             run(["bash", str(src / "run.sh"), "up"], cwd=src, env=env)
-            verify_browser_address(plan["browserUrl"], plan)
+            verify_browser_address(plan["browserUrl"], plan, require_current_frontend=True)
             plan["addressVerified"] = True
             (state / "pending-institution.json").unlink(missing_ok=True)
             print("Verified browser address: " + plan["browserUrl"])
