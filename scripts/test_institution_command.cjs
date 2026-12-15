@@ -29,3 +29,24 @@ test("independent institution requires two distinct unprivileged ports", () => {
   assert.throws(() => build("hacettepe.edu.tr", "Example", "install",
     { ...args, httpsPort: "19080" }));
 });
+
+test("local address mapping is opt-in for installs and a plan remains read-only", () => {
+  assert.doesNotMatch(build("example.edu", "Example", "install"), /--configure-local-hosts/);
+  assert.match(build("example.edu", "Example", "install", null, true), /--configure-local-hosts/);
+  assert.doesNotMatch(build("example.edu", "Example", "plan", null, true), /--configure-local-hosts/);
+});
+
+test("server instructions require approved DNS and certificate paths for install", () => {
+  const server = { address: "203.0.113.17", cert: "/etc/tls/harran.crt", key: "/etc/tls/harran.key" };
+  assert.match(build("harran.edu.tr", "Example", "install", null, false, server),
+    /--server --server-address '203\.0\.113\.17' --cert '\/etc\/tls\/harran.crt'/);
+  assert.throws(() => build("harran.edu.tr", "Example", "install", null, false, { ...server, key: "" }));
+  assert.throws(() => build("harran.edu.tr", "Example", "install", null, false, { ...server, address: "203.0.113.256" }));
+});
+
+test("update points only to an explicitly chosen private state directory", () => {
+  const command = build("harran.edu.tr", "Harran", "update", null, false, null,
+    "/Users/test/NextLife Harran");
+  assert.match(command, /--state '\/Users\/test\/NextLife Harran' --update/);
+  assert.throws(() => build("harran.edu.tr", "Harran", "update", null, false, null, "relative"));
+});

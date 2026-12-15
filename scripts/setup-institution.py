@@ -10,7 +10,9 @@ import re
 import socket
 import ssl
 import subprocess
+import sys
 import tempfile
+import time
 
 SOURCE = "https://github.com/human-centered-computing/nextlife.git"
 REVISION = "007d712d12a050c4ea0a838c7a2b623b23fb7baf"
@@ -19,8 +21,8 @@ ISOLATION_REVISION = "e31b859458fb11606462c4b75d83e4d22e8fc6b0"
 REGISTRY = "ghcr.io/human-centered-computing/"
 BACKEND = "nextlife-java@sha256:ec4515918d2dd221f9a43030771d6d4a92a1369a1ad522d79f63db6a5e35ccea"
 FRONTENDS = {
-    "default": "nextdesign-frontend@sha256:244bb432a5774c06f380650f27a297ad1a6521127977401633457a850fbcd984",
-    "harran": "nextdesign-frontend@sha256:8e2dd5e3ef36c5f1da52e81655342aeb644f0b24d10faceff36c704045e6b6a4",
+    "default": "nextdesign-frontend@sha256:a2314f397ed627b94030ecd7a049c005bd84fadbdf3a13f07edc1104fe752c8d",
+    "harran": "nextdesign-frontend@sha256:806df31a092fa88f6b9dd09ea2bc7bd81a25b21921bf6763137c45af03cf7227",
 }
 LANGUAGES = ["en", "tr", "de", "ar", "ku", "es", "ja", "zh-CN", "fr", "ru"]
 MODULES = (
@@ -151,6 +153,92 @@ def checkout(state, explicit, revision=REVISION):
     return verified_checkout(dest, revision)
 
 
+def selected_url(plan, use_tls):
+    scheme = "https" if use_tls else "http"
+    ports = plan.get("isolation", {})
+    port = ports.get("httpsPort", 443) if use_tls else ports.get("httpPort", 18088)
+    suffix = "" if (scheme, port) in (("http", 80), ("https", 443)) else f":{port}"
+    return f"{scheme}://{plan['portalDomain']}{suffix}/"
+
+
+def resolved_addresses(host):
+    try:
+        return {ipaddress.ip_address(row[4][0]) for row in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)}
+    except socket.gaierror as error:
+        if error.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)):
+            return set()
+        raise ValueError(f"The operating system could not resolve {host}; retry DNS before continuing.") from error
+
+
+def local_hosts_mapping(plan):
+    if plan["deployment"] != "local" or sys.platform not in ("darwin", "linux") or "microsoft" in os.uname().release.lower():
+        raise ValueError("Automatic local mapping is available only for explicitly selected local Mac/Linux installs.")
+    host = domain_name(plan["portalDomain"])
+    bind = ipaddress.IPv4Address(plan.get("isolation", {}).get("bind", "127.0.0.1"))
+    if not bind.is_loopback or not host.startswith("nextlife."):
+        raise ValueError("Only the local NextLife portal may be mapped.")
+    existing = resolved_addresses(host)
+    if existing == {bind}:
+        return
+    if existing:
+        raise ValueError(f"Refusing to override an existing address for {host}. Choose a separate test hostname or fix the existing DNS record.")
+    for line in Path("/etc/hosts").read_text(encoding="utf-8", errors="replace").splitlines():
+        if host in (item.lower().rstrip(".") for item in line.partition("#")[0].split()[1:]):
+            raise ValueError(f"An existing local hosts entry names {host}. It was not replaced.")
+    mapping = f"\n{bind} {host} # NextSetup local portal\n"
+    try:
+        run(["/usr/bin/sudo", "/usr/bin/tee", "-a", "/etc/hosts"], input=mapping,
+            stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Local address mapping needs the operator's administrator authorization.") from error
+    if resolved_addresses(host) != {bind}:
+        raise ValueError(f"Local mapping was written, but {host} is not resolving yet. Retry verification after the operating system refreshes DNS.")
+
+
+def verify_resolution(plan, server_address=None):
+    host = plan["portalDomain"]
+    server = plan["deployment"] == "server"
+    if server and not server_address:
+        raise ValueError("Provide --server-address with the authorized public IPv4 address expected in DNS.")
+    expected = ipaddress.IPv4Address(server_address if server else plan.get("isolation", {}).get("bind", "127.0.0.1"))
+    if server and (expected.is_loopback or expected.is_unspecified or expected.is_link_local or expected.is_multicast):
+        raise ValueError("The expected server address cannot be a loopback, link-local or multicast address.")
+    if not server and server_address is not None:
+        raise ValueError("--server-address is only for server mode.")
+    resolved = resolved_addresses(host)
+    if resolved != {expected}:
+        if server:
+            raise ValueError(f"DNS not ready: resolve {host} only to the approved address {expected}. No containers were changed.")
+        raise ValueError(f"Local hostname not ready: map {host} to {expected} on this computer and rerun. No containers were changed.")
+    return expected
+
+
+def verify_browser_address(url, plan, attempts=5, require_current_frontend=False):
+    expected_identity = "https://" + plan["identityDomain"]
+    for attempt in range(attempts):
+        try:
+            def get(relative):
+                return run(["curl", "--fail", "--silent", "--show-error", "--noproxy", "*",
+                            "--max-time", "6", url + relative], capture_output=True).stdout
+            html = get("")
+            health = json.loads(get("api/nextlife/health"))
+            runtime = json.loads(get("assets/runtime-config.json"))
+            frontend = json.loads(get("assets/frontend-version.json"))
+            if ("<html" in html.lower() and health.get("service") == "nextlife"
+                    and health.get("status") == "ok" and runtime.get("auth", {}).get("url") == expected_identity
+                    and frontend.get("provider") == "nextdesign"
+                    and (not require_current_frontend or frontend.get("revision") == "30e23243998cd5e204d947ff7d83d8bf27572445")):
+                return
+        except subprocess.CalledProcessError as error:
+            if error.returncode in (51, 60, 77, 83, 90, 91):
+                raise ValueError(f"HTTPS trust failed for {url}. Use a valid certificate trusted by the target browser; no certificate check was bypassed.") from error
+        except ValueError:
+            pass
+        if attempt + 1 < attempts:
+            time.sleep(2)
+    raise ValueError(f"Portal address not verified in ordinary DNS/TLS: {url}. Check HTTPS trust, DNS and the NextLife response.")
+
+
 def write_private(path, content):
     if path.is_symlink():
         raise ValueError("Refusing a symbolic link for a setup file.")
@@ -185,7 +273,9 @@ def execute(args):
     elif any(value is not None for value in (args.bind, args.http_port, args.https_port)):
         raise ValueError("Use --isolated to change the local ports or bind address.")
     plan["moduleSelection"]["requested"] = list(dict.fromkeys(args.module))
+    plan["browserUrl"] = selected_url(plan, bool(args.cert) or args.server)
     if args.plan:
+        plan["localHostsOptIn"] = args.configure_local_hosts
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
     if args.module:
@@ -207,10 +297,15 @@ def execute(args):
     if args.update and not (prior.is_file() and profile.is_file()):
         raise ValueError("Update requires an existing NextSetup profile for this domain.")
     tls = certificate_paths(args.cert, args.key, plan["portalDomain"], args.server)
-    if args.server:
-        addresses = {ipaddress.ip_address(x[4][0]) for x in socket.getaddrinfo(plan["portalDomain"], 443)}
-        if not any(not (p.is_loopback or p.is_unspecified or p.is_link_local) for p in addresses):
-            raise ValueError("The portal DNS must resolve to a non-loopback server address.")
+    if args.configure_local_hosts:
+        if args.check or args.verify or args.server:
+            raise ValueError("Local hosts changes require an explicit local install, not plan/check/verify or server mode.")
+        local_hosts_mapping(plan)
+    verify_resolution(plan, args.server_address)
+    if args.verify:
+        verify_browser_address(plan["browserUrl"], plan)
+        print("Verified browser address: " + plan["browserUrl"])
+        return
     run(["docker", "compose", "version"], capture_output=True)
     endpoint = os.environ.get("DOCKER_HOST") or run(
         ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
@@ -242,7 +337,17 @@ def execute(args):
             write_private(state / "previous-install.env", current)
             write_private(state / "previous-institution.json", prior.read_text())
         if not args.check:
+            pending = {**plan, "addressVerified": False}
+            write_private(state / "pending-institution.json", json.dumps(pending, ensure_ascii=False, indent=2) + "\n")
+            if current is None:
+                # Keep first-run ownership on retry without marking the address verified.
+                write_private(prior, json.dumps(pending, ensure_ascii=False, indent=2) + "\n")
+                write_private(profile, new_profile)
             run(["bash", str(src / "run.sh"), "up"], cwd=src, env=env)
+            verify_browser_address(plan["browserUrl"], plan, require_current_frontend=True)
+            plan["addressVerified"] = True
+            (state / "pending-institution.json").unlink(missing_ok=True)
+            print("Verified browser address: " + plan["browserUrl"])
         write_private(prior, json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
         write_private(profile, new_profile)
     print("Core profile: " + str(profile))
@@ -266,10 +371,13 @@ def main():
     p.add_argument("--https-port", type=int)
     p.add_argument("--bind", help="Optional local IPv4 loopback address (default: 127.0.0.1)")
     p.add_argument("--server", action="store_true")
+    p.add_argument("--configure-local-hosts", action="store_true", help="On explicit local install, ask sudo to add only the unused portal hostname")
+    p.add_argument("--server-address", help="Approved IPv4 address expected in institutional DNS")
     p.add_argument("--module", action="append", choices=MODULES[-2:], default=[],
                    help="Select an optional module to include in the plan")
 
     modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--verify", action="store_true", help="Only verify the normal portal URL; do not change containers")
     modes.add_argument("--plan", action="store_true", help="Print the plan without Docker or filesystem writes")
     modes.add_argument("--check", action="store_true", help="Prepare and validate without starting services")
     modes.add_argument("--update", action="store_true", help="Apply the pinned core release to an existing installation")

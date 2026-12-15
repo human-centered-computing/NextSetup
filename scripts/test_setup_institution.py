@@ -1,4 +1,5 @@
 import importlib.util
+import ipaddress
 import json
 from pathlib import Path
 import subprocess
@@ -95,6 +96,34 @@ class InstitutionSetupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             setup.isolate(setup.build_plan("campus.example", "Campus", True),
                           19080, 19443, "127.0.0.1")
+
+    def test_missing_and_unexpected_resolution_fail(self):
+        p = setup.build_plan("x.example", "Example")
+        with patch.object(setup, "resolved_addresses", return_value=set()):
+            with self.assertRaisesRegex(ValueError, "Local hostname not ready"):
+                setup.verify_resolution(p)
+        with patch.object(setup, "resolved_addresses", return_value={ipaddress.ip_address("203.0.113.4")}):
+            with self.assertRaisesRegex(ValueError, "Refusing to override"):
+                setup.local_hosts_mapping(p)
+            with self.assertRaisesRegex(ValueError, "Local hostname not ready"):
+                setup.verify_resolution(p)
+        p["deployment"] = "server"
+        with self.assertRaisesRegex(ValueError, "server-address"):
+            setup.verify_resolution(p)
+
+    def test_browser_uses_ordinary_resolution_and_checks_identity(self):
+        p = setup.build_plan("x.example", "Example")
+        values = ["<html></html>", '{"service":"nextlife","status":"ok"}',
+                  '{"auth":{"url":"https://nextid.x.example"}}', '{"provider":"nextdesign"}']
+        with patch.object(setup, "run", side_effect=[subprocess.CompletedProcess([],0,x) for x in values]) as run:
+            setup.verify_browser_address("http://nextlife.x.example:18088/", p, attempts=1)
+            for args, kwargs in run.call_args_list:
+                self.assertNotIn("--resolve", args[0])
+                self.assertNotIn("-k", args[0])
+        values[2] = '{"auth":{"url":"https://nextid.other.example"}}'
+        with patch.object(setup, "run", side_effect=[subprocess.CompletedProcess([],0,x) for x in values]):
+            with self.assertRaisesRegex(ValueError, "not verified"):
+                setup.verify_browser_address("http://nextlife.x.example:18088/", p, attempts=1)
 
     def test_plan_without_docker(self):
         out = subprocess.check_output([sys.executable, str(SCRIPT), "--plan", "--domain", "x.example",
