@@ -4,13 +4,16 @@ const institutionLabel = /^[\p{L}\p{M}\p{N} .,'’()&_-]{1,120}$/u;
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const quote = value => "'" + value.replace(/'/g, "'\"'\"'") + "'";
 
-function institutionCommand(value, name, action, isolated = null, localHosts = false, server = null) {
+function institutionCommand(value, name, action, isolated = null, localHosts = false, server = null, stateDirectory = "") {
   const domain = value.trim().toLowerCase().replace(/\.$/, "");
   const organization = name.trim();
   const parts = domain.split(".");
   if (domain.length > 244 || parts.length < 2 || !parts.every(x => label.test(x)) ||
       !/[a-z]/.test(parts.at(-1)) || !institutionLabel.test(organization) ||
-      !["plan", "install"].includes(action)) throw new Error("Geçerli bir alan adı ve kurum adı girin.");
+      !["plan", "install", "update"].includes(action)) throw new Error("Geçerli bir alan adı ve kurum adı girin.");
+  if (stateDirectory && !/^\/[a-zA-Z0-9._/ -]{1,399}$/.test(stateDirectory)) {
+    throw new Error("Kurulum dizininin tam yolunu girin.");
+  }
   let isolation = "";
   if (isolated !== null) {
     const { httpPort, httpsPort } = isolated;
@@ -26,14 +29,16 @@ function institutionCommand(value, name, action, isolated = null, localHosts = f
     const pieces = address.split(".");
     const safePath = p => /^\/[a-zA-Z0-9._/ -]+$/.test(p) && p.length <= 400;
     const validIp = pieces.length === 4 && pieces.every(p => /^(0|[1-9][0-9]?)$|^[1-9][0-9]{2}$/.test(p) && Number(p) <= 255);
-    if (isolated || localHosts || !validIp || (action === "install" && (!safePath(cert) || !safePath(key)))) {
+    if (isolated || localHosts || !validIp || (action !== "plan" && (!safePath(cert) || !safePath(key)))) {
       throw new Error("Sunucu için yetkili IPv4 adresini ve kurulumda mevcut iki TLS dosyasının tam yolunu girin.");
     }
     serverArgs = " --server --server-address " + quote(address);
     if (safePath(cert) && safePath(key)) serverArgs += " --cert " + quote(cert) + " --key " + quote(key);
   }
   const args = "--domain " + quote(domain) + " --institution " + quote(organization) + isolation + serverArgs +
-    (action === "plan" ? " --plan" : (localHosts ? " --configure-local-hosts" : ""));
+    (stateDirectory ? " --state " + quote(stateDirectory) : "") +
+    (action === "plan" ? " --plan" :
+      (action === "update" ? " --update" : "") + (localHosts ? " --configure-local-hosts" : ""));
   return [
     "(",
     "  set -e",
@@ -89,7 +94,7 @@ if (typeof document !== "undefined") {
           address: form.elements["institution-server-ip"].value.trim(),
           cert: form.elements["institution-tls-cert"].value.trim(),
           key: form.elements["institution-tls-key"].value.trim(),
-        } : null);
+        } : null, form.elements["institution-state"].value.trim());
       result.hidden = false;
       copy.hidden = false;
       status.textContent = target.value === "windows" ?

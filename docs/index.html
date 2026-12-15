@@ -1,4 +1,4 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.6" defer></script><script src="./institution-command.js?v=5" defer></script></head>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextSetup · NextLife kurulumu</title><link rel="stylesheet" href="./setup.css?v=step3"><script src="./setup.js?v=0.2.6" defer></script><script src="./institution-command.js?v=6" defer></script></head>
 <body><main><p class="eyebrow">HUMAN-CENTERED COMPUTING</p><h1>NextLife Setup</h1><p>Docker’ı hazırlayın ve hedef makinenizde yalnızca NextSetup’ı başlatın. Profil seçimi açılan yerel ekranda yapılır.</p>
 <div id="platform-picker" hidden><h2>1. Kurulum hedefini seçin</h2>
 <fieldset><legend>İşletim sistemi ve hedef</legend>
@@ -53,13 +53,14 @@
 </fieldset>
 <label for="institution-name">Kurum adı</label><input id="institution-name" name="institution-name" type="text" placeholder="Harran Üniversitesi" maxlength="120" required autocomplete="organization">
 <label for="institution-domain">Kurum alan adı</label><input id="institution-domain" name="institution-domain" type="text" placeholder="harran.edu.tr" maxlength="244" required autocomplete="off">
-<label for="institution-action">İşlem</label><select id="institution-action" name="institution-action"><option value="plan">Önce kurulum planını göster</option><option value="install">Yerel NextLife çekirdeğini kur</option></select>
+<label for="institution-action">İşlem</label><select id="institution-action" name="institution-action"><option value="plan">Önce kurulum planını göster</option><option value="install">NextLife çekirdeğini kur</option><option value="update">Mevcut NextLife kurulumunu güncelle</option></select>
 <label class="choice"><input id="institution-isolated" name="institution-isolated" type="checkbox" aria-controls="institution-isolated-ports"> Mevcut NextLife’a dokunmadan ayrı kurum kur</label>
 <fieldset id="institution-isolated-ports" hidden><legend>Ayrı kurumun yerel portları</legend>
 <label for="institution-http-port">HTTP portu</label><input id="institution-http-port" name="institution-http-port" type="number" min="1024" max="65535" value="19080">
 <label for="institution-https-port">HTTPS portu</label><input id="institution-https-port" name="institution-https-port" type="number" min="1024" max="65535" value="19443">
 </fieldset>
 <label class="choice"><input name="institution-local-hosts" type="checkbox"> Kurulumda yalnız bu Mac/Linux bilgisayarı için portal adresini eşle (yönetici izni gerekir)</label>
+<label for="institution-state">Mevcut kurulumun ayar dizini (isteğe bağlı)</label><input id="institution-state" name="institution-state" type="text" autocomplete="off">
 <button type="submit">NextSetup komutunu hazırla</button>
 </form>
 <pre id="institution-command-output" hidden tabindex="0"></pre>

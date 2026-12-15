@@ -43,3 +43,10 @@ test("server instructions require approved DNS and certificate paths for install
   assert.throws(() => build("harran.edu.tr", "Example", "install", null, false, { ...server, key: "" }));
   assert.throws(() => build("harran.edu.tr", "Example", "install", null, false, { ...server, address: "203.0.113.256" }));
 });
+
+test("update points only to an explicitly chosen private state directory", () => {
+  const command = build("harran.edu.tr", "Harran", "update", null, false, null,
+    "/Users/test/NextLife Harran");
+  assert.match(command, /--state '\/Users\/test\/NextLife Harran' --update/);
+  assert.throws(() => build("harran.edu.tr", "Harran", "update", null, false, null, "relative"));
+});
