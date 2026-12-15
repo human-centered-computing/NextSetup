@@ -155,23 +155,23 @@ do not reuse another installation's subnet. If a different bundle path is
 not supplied, test state is stored under the dedicated `nextlife/test-default`
 directory in the XDG data location. It cannot resume an existing normal bundle.
 
-### Exact-three Default validation candidate (local only)
+### Exact-five Default validation candidate (local only)
 
 `prepare.py --core-only` renders the pinned Java NextLife, the Angular NextDesign
-gateway, and generic NextID, with dedicated PostgreSQL storage for NextID.
-It does not add NextRole, NextLog, or any other optional product. It requires
+gateway, generic NextID, NextRole and NextLog. It uses separate PostgreSQL
+volumes for identity and audit, and no optional products. It requires
 a fresh `test-nextlife-session-<12 lowercase hex digits>` project, a reserved
 `.test` domain, loopback port 443, a matching local operator-supplied certificate
-and a free private /24. The legacy `--stage1` bundle cannot be combined with it.
+and a free private /24. The `--core-only` flag includes the existing pinned identity/role/audit overlay; do not add `--stage1`.
 Use matching `NEXTLIFE_SETUP_PROJECT` for `install.sh STATE --ca-file CERT`;
 prepare alone does not start any service. The existing installer requires an
 amd64 Docker server and authorized pull access to all pinned images.
 
-The candidate grants only `nextid.view` to the optional test operator. It does
+The candidate grants the optional test operator `nextid.view`, `nextrole.view` and `nextlog.audit.view`, not administrative privileges. It does
 not provision a production admin or test password entry, browser sign-in, token
 consumption in a product, DNS, or public deployment. The Java image exposes
 only bootstrap health/config, not production NextLife workflows. The installer
 checks local HTTPS, the exact OIDC issuer, and that the gateway returns the
 expected Java configuration. Image pulls, the full browser/OIDC flow, and the
-isolated service layout still require explicit runtime acceptance before the
+NextRole authorization, NextLog audit flow, and isolated service layout still require explicit runtime acceptance before the
 guided installer can enable this profile.

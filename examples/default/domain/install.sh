@@ -62,7 +62,7 @@ bind=$(sed -n 's/^NEXTLIFE_LISTEN_IP=//p' "$config")
 core_only=false
 if [[ -f "$state/core-only.bundle" ]]; then
   [[ "$project" =~ ^test-nextlife-session-[0-9a-f]{12}$ && "$bind" == 127.0.0.1 && "$domain" == *.test &&
-     -f "$state/network.override.yaml" && ! -f "$state/compose.stage1.yaml" ]] || {
+     -f "$state/network.override.yaml" && -f "$state/compose.stage1.yaml" ]] || {
     echo "Core-only bundle is not an isolated loopback session." >&2; exit 2;
   }
   core_only=true
@@ -141,6 +141,13 @@ while IFS= read -r network; do
   fi
 done <<<"$networks"
 compose=(docker compose -p "$project" --env-file "$config" -f "$state/compose.yaml")
+if [[ "$core_only" == true ]]; then
+  audit_volume="${project}_audit_data"
+  if docker volume ls --filter "name=$audit_volume" --format '{{.Name}}' | grep -Fxq "$audit_volume"; then
+    owner=$(docker volume inspect --format '{{ index .Labels "org.nextlife.state" }}' "$audit_volume")
+    [[ "$owner" == "$state_id" ]] || { echo "Existing audit volume has different settings; no changes made." >&2; exit 1; }
+  fi
+fi
 if [[ -f "$state/compose.stage1.yaml" ]]; then
   [[ "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 && ( "$domain" == *.test || "$guided_local" == true ) ]] || exit 2
   compose+=(-f "$state/compose.stage1.yaml")

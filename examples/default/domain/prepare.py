@@ -181,7 +181,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
                              "temporary": False}],
         }],
     })
-    if stage1:
+    if stage1 or core_only:
         realm["roles"]["realm"].extend({"name": name} for name in ("nextrole.view", "nextlog.audit.view"))
         realm["users"][0]["realmRoles"].extend(("nextrole.view", "nextlog.audit.view"))
         realm["clients"].append({
@@ -201,7 +201,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
             "username": username, "enabled": True, "emailVerified": True,
             "firstName": "Local", "lastName": "Operator",
             "email": f"{username}@example.invalid",
-            "realmRoles": ["nextid.view", "nextrole.view", "nextlog.audit.view"] if stage1 else ["nextid.view"],
+            "realmRoles": ["nextid.view", "nextrole.view", "nextlog.audit.view"] if stage1 or core_only else ["nextid.view"],
             "credentials": [credential],
         })
     runtime = {
@@ -234,7 +234,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
     write_json(state, "realm.json", realm)
     write_json(state, "module-catalog.json", catalog)
     secret_keys = ("NEXTLIFE_DB_PASSWORD", "NEXTLIFE_ADMIN_PASSWORD", "NEXTLIFE_VIEWER_PASSWORD")
-    if stage1:
+    if stage1 or core_only:
         overlay = (HERE / "compose.stage1.yaml").read_text(encoding="utf-8")
         refs = re.findall(r"^[ \t]+image:[ \t]+(\S+)[ \t]*$", overlay, re.MULTILINE)
         if len(refs) != 3 or any(not re.fullmatch(r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", ref) for ref in refs):
@@ -247,7 +247,7 @@ def prepare(state, domain, certificate, key, listen_ip, subnet, project, stage1=
     (state / "compose.env").write_text("\n".join(env) + "\n", encoding="utf-8")
     (state / "compose.env").chmod(0o600)
     if subnet is not None:
-        network_override(state, subnet, stage1)
+        network_override(state, subnet, stage1 or core_only)
     if core_only:
         (state / "core-only.bundle").touch(mode=0o600, exist_ok=False)
     if guided_local:
@@ -268,7 +268,7 @@ def main():
     parser.add_argument("--project", default="hc-nextlife-domain",
                         type=project_name)
     parser.add_argument("--stage1", action="store_true")
-    parser.add_argument("--core-only", action="store_true", help="isolated exact-three candidate; no optional modules")
+    parser.add_argument("--core-only", action="store_true", help="isolated exact-five candidate; no optional modules")
     parser.add_argument("--operator-stdin", action="store_true", help="test-only initial operator JSON on stdin")
     args = parser.parse_args()
     try:

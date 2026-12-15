@@ -1,8 +1,8 @@
 """The guided installation policy, independent of legacy runtime presets."""
 
-REQUIRED = ("NextLife", "NextDesign", "NextID")
+REQUIRED = ("NextLife", "NextDesign", "NextID", "NextRole", "NextLog")
 RECOMMENDED = (
-    "NextRole", "NextLog", "NextSupport", "NextVoice", "NextOrg",
+    "NextSupport", "NextVoice", "NextOrg",
     "NextProject", "NextResult", "NextAI", "NextShield", "NextDeveloper",
     "NextHuman", "NextContribution", "NextLedger", "NextNotify", "NextStorage", "NextVote",
 )

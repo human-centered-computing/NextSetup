@@ -1,0 +1,39 @@
+name: Package the Default five-module candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate the source-only candidate without Docker
+        run: |
+          bash -n examples/default/domain/install.sh
+          python3 -m unittest discover -s examples/default/domain -q
+          python3 -m unittest discover -s bootstrap -p test_guided_review.py -q
+          node --check bootstrap/guided.js
+      - name: Archive only the reviewed versioned installer files
+        run: |
+          mkdir out
+          git archive --format=tar.gz --prefix=nextsetup-default-core/ \
+            --output="out/nextsetup-default-core-candidate.tar.gz" HEAD \
+            examples/default/domain/README.md \
+            examples/default/domain/prepare.py \
+            examples/default/domain/render.py \
+            examples/default/domain/install.sh \
+            examples/default/domain/gateway.conf \
+            examples/default/domain/compose.yaml \
+            examples/default/domain/compose.stage1.yaml
+          (cd out && sha256sum nextsetup-default-core-candidate.tar.gz > SHA256SUMS)
+      - name: Upload test candidate (not a release or deploy)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nextsetup-default-core-candidate
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
