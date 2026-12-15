@@ -60,7 +60,8 @@ const handoffLabels={
 let lastInstallState="waiting", handoffCopyStatus=0;
 el("handoff-copy").onclick=async()=>{
   const profile=pick()==="default"?"default":org()||reviewedDomain;
-  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,lastReadiness,pilotReview,harranSourceState),null,2);
+  const summary=JSON.stringify(buildSetupSummary(installTarget(),profile,lastInstallState,
+    moduleReview && !el("module-selection").hidden ? moduleReview.readiness : lastReadiness,pilotReview,harranSourceState),null,2);
   const output=el("handoff-output");
   output.value=summary; output.hidden=false;
   try{ await navigator.clipboard.writeText(summary); handoffCopyStatus=3; }
@@ -195,10 +196,10 @@ const harranSourceLabels={
 function renderHarranSource(){
  const words=harranSourceLabels[language()]||harranSourceLabels.en;
  const active=harranSourceEnabled&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
- el("harran-source-start").hidden=!active||harranSourceState!=="waiting";
+ el("harran-source-start").hidden=!harranSelected()||harranSourceState!=="waiting";
  el("institution-back").disabled=harranSourceState==="running";
  el("harran-source-start").disabled=harranSourceState!=="waiting";
- el("harran-source-start").textContent=words.start;
+ el("harran-source-start").textContent=language()==="tr"?"Modülleri seç":"Choose modules";
  const tr=language()==="tr";
  const phaseText={config_source:tr?"NextConfig ayarları GitHub’dan indiriliyor.":"Downloading NextConfig settings from GitHub.",
   design_source:tr?"NextDesign kaynakları GitHub’dan indiriliyor.":"Downloading NextDesign sources from GitHub.",
@@ -214,13 +215,65 @@ function renderHarranSource(){
  el("harran-source-monitor").textContent=words.monitor;
 }
 const harranSelected=()=>pick()==="organizations"&&reviewedDomain==="harran.edu.tr"&&installTarget()==="local";
-function openCredentials(host){
- el("chosen-domain").textContent=host;
- el("profile").hidden=true;el("institution-review").hidden=true;
- el("credentials").hidden=false;saveDraft("credentials");step(1);el("username").focus();
+let modulePolicy=null, moduleReview=null, moduleRequest=0;
+const moduleWords={
+ en:["Choose modules","Required","Recommended (opt in)","Review my selection","Back","No recommended modules are selected automatically.","No services or images were started or downloaded. This release has no verified runtime for the selected modules.","Could not review the module selection. Nothing started.","No additional modules selected."],
+ tr:["Modülleri seç","Zorunlu","Önerilen (isteğe bağlı)","Seçimimi incele","Geri","Önerilen modüllerin hiçbiri otomatik seçilmez.","Hiçbir servis başlatılmadı veya imaj indirilmedi. Bu sürümde seçilen modüller için doğrulanmış kurulum paketi yok.","Modül seçimi incelenemedi. Hiçbir şey başlatılmadı.","Ek modül seçilmedi."]
+};
+function renderModuleReview(){
+  if(el("module-selection").hidden)return;
+  const words=moduleWords[language()]||moduleWords.en;
+  ["module-selection-title","module-required-title","module-recommended-title","review-modules","module-back"]
+    .forEach((id,index)=>{el(id).textContent=words[index];});
+  el("module-selection-status").textContent=moduleReview===false?words[7]:moduleReview?
+    (moduleReview.requested.join(", ")||words[8])+" "+words[6]:modulePolicy?words[5]:words[7];
 }
+async function openModuleSelection(host){
+  const request=++moduleRequest;
+  modulePolicy=moduleReview=null;
+  el("profile").hidden=el("institution-review").hidden=el("credentials").hidden=true;
+  el("module-selection").hidden=false;
+  el("module-address").textContent=host;
+  el("module-required").replaceChildren();
+  el("module-recommended").replaceChildren();
+  el("review-modules").disabled=true;
+  el("module-selection-status").textContent="";
+  try {
+    const policy=await json("/api/module-selection");
+    if (request!==moduleRequest)return;
+    modulePolicy=policy;
+    for (const name of policy.required){
+      const row=document.createElement("li");
+      row.textContent=name;el("module-required").append(row);
+    }
+    for (const name of policy.recommended){
+      const label=document.createElement("label"), input=document.createElement("input");
+      label.className="profile-option";
+      input.type="checkbox";input.value=name;
+      input.onchange=()=>{moduleRequest++;moduleReview=null;el("review-modules").disabled=false;renderModuleReview();};
+      label.append(input,name);el("module-recommended").append(label);
+    }
+    el("review-modules").disabled=false;
+  }catch{if(request===moduleRequest)moduleReview=false;}
+  renderModuleReview();
+}
+el("review-modules").onclick=async()=>{
+  if(!modulePolicy)return;
+  const request=++moduleRequest;
+  el("review-modules").disabled=true;
+  try{
+    const requested=Array.from(el("module-recommended").querySelectorAll("input:checked"), input=>input.value);
+    const result=await json("/api/module-selection",{requested});
+    if(request===moduleRequest)moduleReview=result;
+  }catch{if(request===moduleRequest)moduleReview=false;}
+  if(request===moduleRequest){el("review-modules").disabled=false;renderModuleReview();}
+};
+el("module-back").onclick=()=>{
+  moduleRequest++;el("module-selection").hidden=true;
+  el("profile").hidden=harranSelected();el("institution-review").hidden=!harranSelected();
+};
 el("harran-source-start").onclick=()=>{
- if(harranSourceEnabled&&harranSelected()&&harranSourceState==="waiting")openCredentials("nextlife.harran.edu.tr");
+ if(harranSelected()&&!progressing)openModuleSelection("nextlife.harran.edu.tr");
 };
 function pollHarranSource(){
  const poll=async()=>{
@@ -242,6 +295,7 @@ function renderInstitutionReadiness(){
 }
 const readinessMessages = {
   en: {
+    SELECTED_RUNTIME_NOT_VERIFIED: "The existing Harran source preset includes additional modules. It will not start from this wizard.",
     CHECKING: "Checking the private NextConfig release…",
     REFERENCE_ONLY: "This institution is listed for reference only.",
     NEXTCONFIG_UNAVAILABLE: "NextConfig could not be read. Check your GitHub sign-in and repository access.",
@@ -251,6 +305,7 @@ const readinessMessages = {
     RUNTIME_NOT_VERIFIED: "The image list is present, but the runnable Harran package is not yet verified."
   },
   tr: {
+    SELECTED_RUNTIME_NOT_VERIFIED: "Mevcut Harran kaynak paketi ek modüller içeriyor. Bu sihirbaz paketi başlatmayacak.",
     CHECKING: "Özel NextConfig kurulum paketi kontrol ediliyor…",
     REFERENCE_ONLY: "Bu kurum yalnızca katalog örneği olarak listeleniyor.",
     NEXTCONFIG_UNAVAILABLE: "NextConfig okunamadı. GitHub oturumunuzu ve depo erişiminizi kontrol edin.",
@@ -276,8 +331,8 @@ async function checkInstitution(profile,advance=false){
       harranSourceEnabled=result.canStart===true&&result.readiness==="LOCAL_SOURCE_PREVIEW";
       harranSourceState=result.harranSourceState||"waiting";harranProgress=result.harranProgress||null;
       show(result.readiness);
-      if(advance&&harranSourceEnabled&&profile==="harran.edu.tr"&&harranSourceState==="waiting"&&installTarget()==="local"){
-        openCredentials("nextlife.harran.edu.tr");
+      if(advance&&profile==="harran.edu.tr"&&harranSourceState==="waiting"&&installTarget()==="local"){
+        openModuleSelection("nextlife.harran.edu.tr");
       }
     }
   }
@@ -342,6 +397,7 @@ function translate(){
   el("setup-ai-copy-label").textContent=(aiCopyLabels[lang]||aiCopyLabels.en)[0];
   el("setup-ai-status").textContent=aiCopyState?(aiCopyLabels[lang]||aiCopyLabels.en)[aiCopyState]:"";
   renderInstitutionReadiness();
+  renderModuleReview();
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   labelIds.forEach((id,i)=>{el(id).textContent=words[i]});
@@ -352,6 +408,7 @@ function translate(){
   el("organizations-label").textContent=actions()[0];
   el("country-label").textContent=countryLabels[lang]||countryLabels.en;
   if(catalogState==="ready" && catalogLocale===lang)renderList(); else {showCatalogStatus();syncProfile();}
+  el("next").textContent=pick()==="default"?(lang==="tr"?"Modülleri seç":"Choose modules"):el("next").textContent;
   el("domain-label").textContent=domainNames[lang] || domainNames.en;
   showPasswordTools();
   renderProgress();
@@ -393,7 +450,7 @@ el("next").onclick=()=>{
   if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(chosenDomain())) {
     domainInput.setCustomValidity("Invalid domain");domainInput.reportValidity();domainInput.setCustomValidity("");return;
   }
-  openCredentials("nextlife."+chosenDomain());
+  openModuleSelection("nextlife."+chosenDomain());
 };
 el("institution-back").onclick=()=>{readinessRequest++;el("institution-review").hidden=true;el("profile").hidden=false;saveDraft("profile");};
 el("credentials-back").onclick=()=>{
@@ -665,7 +722,7 @@ async function initialize(){
   if(pick()==="organizations")await loadCatalog();
   if(!draft||state!=="waiting"||currentStep!==0||installTarget()!=="local")return;
   if(pick()==="default"&&draft.page==="credentials"){
-    openCredentials("nextlife."+chosenDomain());
+    openModuleSelection("nextlife."+chosenDomain());
   }else if(pick()==="organizations"&&org()&&["institution","credentials"].includes(draft.page)){
     reviewedDomain=org();showReview();
     el("profile").hidden=true;el("institution-review").hidden=false;

@@ -1,4 +1,5 @@
 import http.client
+import json
 from http.server import HTTPServer
 from types import SimpleNamespace
 import threading
@@ -50,24 +51,40 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(self.post("confirm-browser-check"), 200)
         self.assertEqual(self.server.review, "confirmed")
 
-    def test_harran_stays_disabled_without_local_source_and_requires_explicit_approval(self):
+    def test_legacy_start_rejected_before_credentials_or_runtime(self):
         self.state = "waiting"
-        body = '{"profile":"harran.edu.tr","approved":true,"username":"local-operator","password":"Fixture-long-pass!89"}'
-        self.assertEqual(self.post("start-harran-source", body=body), 404)
-        fixture = SimpleNamespace(state="waiting")
-        def start(credentials):
-            self.assertEqual(credentials["username"], "local-operator")
-            self.assertEqual(credentials["credential"]["type"], "password")
-            self.assertNotIn("password", credentials)
-            if fixture.state != "waiting":
-                return False
-            fixture.state = "running"
-            return True
-        fixture.start = start
-        fixture.snapshot = lambda: fixture.state
-        self.server.harran_source = fixture
-        self.assertEqual(self.post("start-harran-source", body=body, paired=False), 403)
-        self.assertEqual(self.post("start-harran-source", body='{"profile":"harran.edu.tr","approved":false}'), 422)
-        self.assertEqual(self.post("start-harran-source", body='{"profile":"example.edu","approved":true}'), 422)
-        self.assertEqual(self.post("start-harran-source", body=body), 202)
-        self.assertEqual(self.post("start-harran-source", body=body), 409)
+        def no_start(*args):
+            self.fail("Legacy runtime must not start")
+        self.server.gate.start = no_start
+        self.server.harran_source = SimpleNamespace(start=no_start, snapshot=lambda: "waiting")
+        for route in ("start", "start-harran-source"):
+            self.assertEqual(self.post(route, paired=False), 403)
+            self.assertEqual(self.post(route), 409)
+
+    def test_optional_modules_are_opt_in_and_review_never_starts(self):
+        def request(method, body=None):
+            conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=2)
+            try:
+                headers = {"Authorization": "Bearer synthetic-pairing", "Content-Type": "application/json",
+                           "Origin": f"http://127.0.0.1:{self.server.server_port}"}
+                conn.request(method, "/api/module-selection", body, headers)
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+            finally:
+                conn.close()
+        status, policy = request("GET")
+        self.assertEqual(status, 200)
+        self.assertEqual(policy["required"], ["NextLife", "NextDesign", "NextID"])
+        self.assertEqual(policy["requested"], [])
+        self.assertEqual(policy["optional"], [])
+        self.assertEqual(len(set(policy["recommended"])), 16)
+        self.assertIn("NextLog", policy["recommended"])
+        self.assertFalse(policy["canStart"])
+        for selection in (["NextLife"], ["NextLog","NextLog"], ["external"], [{}]):
+            self.assertEqual(request("POST", json.dumps({"requested":selection}))[0], 422)
+        status, review = request("POST", '{"requested":["NextLog","NextRole"]}')
+        self.assertEqual(status, 200)
+        self.assertEqual(review["requested"], ["NextRole", "NextLog"])
+        self.assertFalse(review["canStart"])
+        self.assertEqual(review["readiness"], "SELECTED_RUNTIME_NOT_VERIFIED")
+        self.assertEqual(self.post("module-selection", paired=False), 403)

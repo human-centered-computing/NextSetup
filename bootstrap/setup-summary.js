@@ -22,6 +22,10 @@ function buildSetupSummary(target, profile, state, readiness, review, sourceStat
       report.blocked.push("The local Harran installation stopped before verification.");
       report.next.push("Ask for the visible error label and diagnose before retrying.");
     }
+  } else if (readiness === "SELECTED_RUNTIME_NOT_VERIFIED") {
+    report.done.push("Reviewed module selection; no installation was started.");
+    report.blocked.push("No verified runtime is available for the selected modules in this wizard.");
+    report.next.push("Verify a release that matches the reviewed selection before attempting installation.");
   } else if (report.profile !== "default") {
     const reasons={
       REFERENCE_ONLY:"This institution is listed as a reference.",
