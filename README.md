@@ -25,3 +25,19 @@ installer below remains separate. [Turkish setup and server guide](docs/installe
 Run `bash scripts/setup.sh --help`. For the isolated HTTPS pilot see [the isolated Default instructions](examples/default/domain/README.md), or [the original Setup guide](https://github.com/human-centered-computing/nextlife/blob/docs/setup-entrypoint/SETUP.md). Some pinned OCI images require authorized GHCR pull access. The public repo does not grant access to those packages. Production DNS and valid TLS require authority over the selected domain. The authorized institution preflight is documented [here](examples/institution/README.md).
 
 The installer source and its license are imported from [NextLife b7c95b4](https://github.com/human-centered-computing/nextlife/tree/b7c95b448088df7af1e47896769c978a30b12f60). Full installation, a hosted Setup wizard and automated handoff to the installed site are not complete.
+
+### Yerel geliştirme: NextLife Dev
+
+Harran kurulumundan ayrı, bu bilgisayardan erişilebilen HTTP profili:
+`http://nextlife.localhost:18089/`. Docker projesi ve kurulum dizini ayrıdır.
+DNS, hosts dosyası ve sertifika gerekmez. Gerçek kurum verisi veya kimlik
+bilgileri yerine sentetik test verisi kullanın.
+
+```sh
+python3 scripts/setup-institution.py --domain nextlife.localhost --institution "NextLife Dev" --plan
+```
+
+Kurulumu operatör başlatır: Planı kontrol ettikten sonra aynı komutu
+`--plan` olmadan çalıştırın. NextID girişi ve ek modüller, çekirdeğin
+HTTP yanıtından ayrı doğrulanır. Kurum/sunucu kurulumu bu HTTP profilini
+kullanmaz.

@@ -14,6 +14,26 @@ spec.loader.exec_module(setup)
 
 
 class InstitutionSetupTests(unittest.TestCase):
+    def test_development_plan_is_http_and_isolated_without_host_changes(self):
+        cmd = [sys.executable, str(SCRIPT), "--domain", "nextlife.localhost",
+               "--institution", "NextLife Dev", "--plan"]
+        result = json.loads(subprocess.check_output(cmd, text=True))
+        self.assertEqual(result["browserUrl"], "http://nextlife.localhost:18089/")
+        self.assertEqual(result["isolation"]["bind"], "127.0.0.1")
+        self.assertNotEqual(result["isolation"]["project"], "nextlife-java-split")
+        self.assertFalse(result["localHostsOptIn"])
+        for disallowed in (["--server"], ["--configure-local-hosts"], ["--http-port", "8000"]):
+            self.assertNotEqual(subprocess.run(cmd + disallowed, capture_output=True).returncode, 0)
+
+    def test_development_resolution_rejects_non_loopback(self):
+        profile = setup.build_plan("nextlife.localhost", "NextLife Dev")
+        setup.isolate(profile, 18089, 18449, "127.0.0.1")
+        with patch.object(setup, "resolved_addresses", return_value=set()):
+            self.assertEqual(str(setup.verify_resolution(profile)), "127.0.0.1")
+        with patch.object(setup, "resolved_addresses", return_value={ipaddress.ip_address("192.0.2.1")}):
+            with self.assertRaises(ValueError):
+                setup.verify_resolution(profile)
+
     def test_harran_selects_branded_digest(self):
         p = setup.build_plan("NextLife.Harran.edu.tr.", "Harran Üniversitesi")
         self.assertEqual((p["profile"], p["institutionDomain"]), ("harran", "harran.edu.tr"))
