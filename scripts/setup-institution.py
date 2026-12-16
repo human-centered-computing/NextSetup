@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the pinned NextLife/Docker bootstrap for one institution."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import ipaddress
 import json
@@ -277,6 +278,43 @@ def ensure_same_stack(portal, managed=False, project="nextlife-java-split"):
             raise ValueError("An existing NextLife stack is not managed by this profile. It was not changed.")
 
 
+def installed_module_record(plan):
+    """Observe the two bootstrap services without certifying the full profile."""
+    project = plan.get("isolation", {}).get("project", "nextlife-java-split")
+    inspect_format = (
+        '{{json .Config.Image}}\n{{json .Image}}\n'
+        '{{json (index .Config.Labels "com.docker.compose.project")}}\n'
+        '{{json (index .Config.Labels "com.docker.compose.service")}}\n'
+        '{{json .State.Running}}\n'
+        '{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}'
+    )
+    image_id_pattern = r"sha256:[0-9a-f]{64}"
+    confirmed, unverified = [], []
+    for module, service in (("NextLife", "nextlife"), ("NextDesign", "nextdesign")):
+        pinned = plan["images"].get(module, "")
+        try:
+            if not re.fullmatch(
+                re.escape(REGISTRY) + r"[a-z0-9][a-z0-9._-]*@" + image_id_pattern, pinned,
+            ):
+                raise ValueError("No immutable image pin.")
+            image_id = run(["docker", "image", "inspect", "--format", "{{.Id}}", pinned],
+                           capture_output=True, timeout=3).stdout.strip()
+            fields = run(["docker", "container", "inspect", "--format", inspect_format,
+                          f"{project}-{service}-1"], capture_output=True, timeout=3).stdout
+            expected = [pinned, image_id, project, service, True, "healthy"]
+            observed = [json.loads(line) for line in fields.splitlines()]
+            if not re.fullmatch(image_id_pattern, image_id) or observed != expected or observed[4] is not True:
+                raise ValueError("Could not confirm exact image, ownership and health.")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            unverified.append(service)
+        else:
+            confirmed.append({"id": service, "image": pinned})
+    return {"schemaVersion": 1, "scope": "portal-bootstrap-observation",
+            "observedAt": datetime.now(timezone.utc).isoformat(),
+            "project": project, "portalDomain": plan["portalDomain"],
+            "modules": confirmed, "unverifiedModules": unverified}
+
+
 def execute(args):
     plan = build_plan(args.domain, args.institution, args.server)
     if plan["institutionDomain"] == "localhost":
@@ -389,6 +427,16 @@ def execute(args):
             print("Verified browser address: " + plan["browserUrl"])
         write_private(prior, json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
         write_private(profile, new_profile)
+    if not args.check:
+        # Do not turn an inventory observation into a new installation gate.
+        record = installed_module_record(plan)
+        try:
+            write_private(state / "installed-modules.json", json.dumps(record, indent=2) + "\n")
+        except (OSError, ValueError):
+            print("Could not update the private bootstrap inventory.", file=sys.stderr)
+        if record["unverifiedModules"]:
+            print("Bootstrap inventory could not confirm: " + ", ".join(record["unverifiedModules"]),
+                  file=sys.stderr)
     print("Core profile: " + str(profile))
     print("Institution defaults: " + str(prior))
     if not args.server and plan["institutionDomain"] != "localhost":

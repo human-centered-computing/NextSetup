@@ -14,6 +14,52 @@ spec.loader.exec_module(setup)
 
 
 class InstitutionSetupTests(unittest.TestCase):
+    def test_bootstrap_inventory_checks_exact_images_compose_ownership_and_health(self):
+        plan = setup.build_plan("nextlife.localhost", "Synthetic Preview")
+        setup.isolate(plan, 18089, 18449, "127.0.0.1")
+        project = plan["isolation"]["project"]
+        image_id = "sha256:" + "a" * 64
+        services = {"nextlife": "NextLife", "nextdesign": "NextDesign"}
+
+        def observe(overrides=None):
+            def capture(args, *, capture_output, timeout):
+                self.assertTrue(capture_output)
+                self.assertEqual(timeout, 3)
+                if args[:3] == ["docker", "image", "inspect"]:
+                    self.assertIn(args[-1], plan["images"].values())
+                    return subprocess.CompletedProcess(args, 0, image_id + "\n")
+                self.assertEqual(args[:3], ["docker", "container", "inspect"])
+                self.assertNotIn(".Config.Env", args[4])
+                service = args[-1].removeprefix(project + "-").removesuffix("-1")
+                fields = [plan["images"][services[service]], image_id, project, service, True, "healthy"]
+                if service == "nextdesign" and overrides:
+                    index, value = overrides
+                    fields[index] = value
+                return subprocess.CompletedProcess(args, 0, "\n".join(map(json.dumps, fields)))
+            with patch.object(setup, "run", side_effect=capture):
+                return setup.installed_module_record(plan)
+
+        record = observe()
+        self.assertEqual(record["scope"], "portal-bootstrap-observation")
+        self.assertEqual(record["project"], project)
+        self.assertEqual(record["unverifiedModules"], [])
+        self.assertEqual([x["id"] for x in record["modules"]], list(services))
+        for override in ((0, "not-the-pin"), (1, "sha256:" + "b" * 64), (2, "other"),
+                         (3, "other"), (4, False), (4, 1), (5, None), (5, "starting")):
+            with self.subTest(override=override):
+                record = observe(override)
+                self.assertEqual(record["unverifiedModules"], ["nextdesign"])
+                self.assertEqual([x["id"] for x in record["modules"]], ["nextlife"])
+
+    def test_bootstrap_inventory_cannot_confirm_missing_or_mutable_pins(self):
+        plan = setup.build_plan("nextlife.localhost", "Synthetic Preview")
+        plan["images"]["NextDesign"] = "nextdesign:latest"
+        with patch.object(setup, "run", side_effect=subprocess.TimeoutExpired("docker", 3)) as docker:
+            record = setup.installed_module_record(plan)
+        self.assertEqual(record["modules"], [])
+        self.assertEqual(record["unverifiedModules"], ["nextlife", "nextdesign"])
+        self.assertEqual(docker.call_count, 1)
+
     def test_development_plan_is_http_and_isolated_without_host_changes(self):
         cmd = [sys.executable, str(SCRIPT), "--domain", "nextlife.localhost",
                "--institution", "NextLife Dev", "--plan"]
