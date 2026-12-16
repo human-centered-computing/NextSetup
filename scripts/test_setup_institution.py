@@ -42,6 +42,44 @@ class InstitutionSetupTests(unittest.TestCase):
         self.assertNotEqual(p["images"]["NextDesign"], setup.REGISTRY + setup.FRONTENDS["default"])
         self.assertEqual(p["modules"]["NextID"], "requires-verified-institution-profile")
 
+    def test_harran_complete_plan_lists_blocked_modules_without_running_docker(self):
+        command = [sys.executable, str(SCRIPT), "--domain", "nextlife.harran.edu.tr",
+                   "--institution", "Harran Üniversitesi", "--require-complete",
+                   "--module", "NextStorage", "--plan"]
+        result = subprocess.run(command, check=True, capture_output=True, text=True)
+        p = json.loads(result.stdout)
+        self.assertEqual(p["portalDomain"], "nextlife.harran.edu.tr")
+        self.assertEqual(p["identityDomain"], "nextid.harran.edu.tr")
+        self.assertEqual(p["execution"]["scope"], "complete-profile")
+        self.assertFalse(p["execution"]["eligibleForPreflight"])
+        self.assertIn("NextID", p["execution"]["blockedModules"])
+        self.assertIn("NextStorage", p["execution"]["blockedModules"])
+        self.assertEqual(len(p["execution"]["requiredModules"]), 20)
+        self.assertEqual(len(p["execution"]["blockedModules"]), 18)
+        self.assertEqual(p["execution"]["moduleBlockers"]["NextShield"], "JAVA_RUNTIME_UNVERIFIED")
+        self.assertEqual(p["execution"]["moduleBlockers"]["NextAgora"], "REGISTRY_IMAGE_UNVERIFIED")
+        self.assertNotIn("NextDesign", p["execution"]["blockedModules"])
+
+    def test_harran_complete_execution_stops_before_reading_ports_or_calling_docker(self):
+        from argparse import Namespace
+        args = Namespace(domain="nextlife.harran.edu.tr", institution="Harran Üniversitesi",
+                         server=True, isolated=False, bind=None, http_port=None, https_port=None,
+                         module=[], cert=None, plan=False, require_complete=True)
+        with patch.object(setup, "run") as run, patch.object(setup, "verify_resolution") as dns:
+            with self.assertRaisesRegex(ValueError, "missing verified module installers: NextID"):
+                setup.execute(args)
+        run.assert_not_called()
+        dns.assert_not_called()
+
+    def test_core_plan_still_lists_only_pinned_services_as_required(self):
+        command = [sys.executable, str(SCRIPT), "--domain", "harran.edu.tr",
+                   "--institution", "Harran Üniversitesi", "--plan"]
+        result = subprocess.run(command, check=True, capture_output=True, text=True)
+        execution = json.loads(result.stdout)["execution"]
+        self.assertEqual(execution["requiredModules"], ["NextLife", "NextDesign"])
+        self.assertEqual(execution["blockedModules"], [])
+        self.assertTrue(execution["eligibleForPreflight"])
+
     def test_unlisted_institution_has_distinct_domains_and_no_fake_enablement(self):
         p = setup.build_plan("new-college.example", "New College")
         self.assertEqual(p["profile"], "default")

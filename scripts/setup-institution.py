@@ -30,6 +30,10 @@ MODULES = (
     "NextProject", "NextResult", "NextAI", "NextShield", "NextDeveloper",
     "NextHuman", "NextContribution", "NextLedger", "NextNotify", "NextStorage", "NextVote",
 )
+# Harran's full product baseline includes storage, voting and the Agora.
+HARRAN_REQUIRED = ("NextLife", "NextDesign", *MODULES, "NextAgora")
+HARRAN_INSTALLER_BLOCKERS = {"NextAgora": "REGISTRY_IMAGE_UNVERIFIED",
+                             "NextShield": "JAVA_RUNTIME_UNVERIFIED"}
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 DNS = re.compile(rf"(?=.{{1,253}}\Z)(?:{LABEL}\.)+{LABEL}\Z")
 
@@ -288,12 +292,33 @@ def execute(args):
         raise ValueError("Use --isolated to change the local ports or bind address.")
     plan["moduleSelection"]["requested"] = list(dict.fromkeys(args.module))
     plan["browserUrl"] = selected_url(plan, bool(args.cert) or args.server)
+    required = (plan["moduleSelection"]["defaults"] if args.require_complete
+                else list(plan["images"]))
+    if args.require_complete and plan["profile"] == "harran":
+        required = HARRAN_REQUIRED
+        plan["moduleSelection"]["defaults"] = list(HARRAN_REQUIRED)
+        plan["moduleSelection"]["optional"] = []
+        plan["modules"].setdefault("NextAgora", "requires-verified-institution-profile")
+    required = list(dict.fromkeys([*required, *plan["moduleSelection"]["requested"]]))
+    blocked = [module for module in required if plan["modules"].get(module) != "bootstrap-enabled"]
+    plan["execution"] = {
+        "scope": "complete-profile" if args.require_complete else "portal-bootstrap",
+        "requiredModules": required,
+        "blockedModules": blocked,
+        "moduleBlockers": {
+            module: (HARRAN_INSTALLER_BLOCKERS.get(module, "INSTALLER_NOT_VERIFIED")
+                     if plan["profile"] == "harran" else "INSTALLER_NOT_VERIFIED")
+            for module in blocked
+        },
+        "eligibleForPreflight": not blocked,
+    }
     if args.plan:
         plan["localHostsOptIn"] = args.configure_local_hosts
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return
-    if args.module:
-        raise ValueError("A verified institution image profile is not available for the requested optional modules. No services were changed; use --plan to inspect the selection.")
+    if blocked:
+        raise ValueError("The requested scope is missing verified module installers: " +
+                         ", ".join(blocked) + ". No services were changed; use --plan.")
     state = Path(args.state).expanduser() if args.state else Path.home() / ".config" / "nextlife" / plan["institutionDomain"]
     if args.isolated and args.state is None:
         state = state / "isolated"
@@ -387,6 +412,8 @@ def main():
     p.add_argument("--server", action="store_true")
     p.add_argument("--configure-local-hosts", action="store_true", help="On explicit local install, ask sudo to add only the unused portal hostname")
     p.add_argument("--server-address", help="Approved IPv4 address expected in institutional DNS")
+    p.add_argument("--require-complete", action="store_true",
+                   help="Require all default profile modules, not just the two-service portal bootstrap")
     p.add_argument("--module", action="append", choices=MODULES[-2:], default=[],
                    help="Select an optional module to include in the plan")
 

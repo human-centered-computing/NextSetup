@@ -46,6 +46,21 @@ Gerçek DNS kaydını veya sertifikayı bu araç oluşturmaz. Kurumun yetkili DN
 kuruma ait mevcut NextLife kurulumunun üzerine yazmaz. Parolalar, TLS özel
 anahtarları ve kullanıcı verileri GitHub'a yazılmaz.
 
+### Harran'da tam kurulumu planla
+
+```bash
+python3 scripts/setup-institution.py --domain nextlife.harran.edu.tr \
+  --institution 'Harran Üniversitesi' --require-complete --plan
+```
+
+Bu komut Docker'a veya DNS'e dokunmaz. Harran'ın 20 zorunlu ürün modülünü
+planlar; mevcut iki imaj yalnız portal çekirdeğini kapsar. JSON çıktısındaki
+`execution.blockedModules`, kurulum tarifi doğrulanmamış zorunlu modülleri
+gösterir. Tam kurulum istenince NextSetup bu liste doluysa çekirdek imajları
+bile başlatmaz. `execution.moduleBlockers` ayrıca NextAgora imajı ve
+NextShield Java çalışma ortamı gibi doğrulama eksiklerini belirtir. Listenin boş olması,
+tek başına sertifika, DNS, NextID veya modül kabulünün başarılı olduğu anlamına gelmez.
+
 İki çekirdek imaj dışındaki hizmetler ayrı doğrulanır ve etkinleştirilmez.
 Çıktıdaki `institution.json` başlangıç ayarlarıdır; rol verme, yeni kullanıcı
 oluşturma veya gerçek veri içe aktarma işlemi değildir. Modül talimatları
