@@ -44,7 +44,11 @@ def domain_name(value):
 def build_plan(domain, institution, server=False):
     entered = domain_name(domain)
     root = entered.removeprefix("nextlife.")
-    root = domain_name(root)
+    if root == "localhost":
+        if server:
+            raise ValueError("nextlife.localhost is reserved for local development.")
+    else:
+        root = domain_name(root)
     portal = domain_name("nextlife." + root)
     identity = domain_name("nextid." + root)
     institution = institution.strip()
@@ -206,6 +210,11 @@ def verify_resolution(plan, server_address=None):
     if not server and server_address is not None:
         raise ValueError("--server-address is only for server mode.")
     resolved = resolved_addresses(host)
+    if host == "nextlife.localhost" and not server:
+        # macOS getaddrinfo may not synthesize .localhost, unlike browsers
+        # and curl. The actual HTTP probe below still has to succeed.
+        if not resolved or resolved <= {expected, ipaddress.ip_address("::1")}:
+            return expected
     if resolved != {expected}:
         if server:
             raise ValueError(f"DNS not ready: resolve {host} only to the approved address {expected}. No containers were changed.")
@@ -266,6 +275,11 @@ def ensure_same_stack(portal, managed=False, project="nextlife-java-split"):
 
 def execute(args):
     plan = build_plan(args.domain, args.institution, args.server)
+    if plan["institutionDomain"] == "localhost":
+        if any((args.cert, args.key, args.configure_local_hosts, args.bind, args.http_port, args.https_port)):
+            raise ValueError("The development address uses HTTP on 127.0.0.1:18089 without host mapping.")
+        args.isolated = True
+        args.http_port, args.https_port = 18089, 18449
     if args.isolated:
         if args.http_port is None or args.https_port is None:
             raise ValueError("Supply explicit --http-port and --https-port for each isolated institution.")
@@ -352,7 +366,7 @@ def execute(args):
         write_private(profile, new_profile)
     print("Core profile: " + str(profile))
     print("Institution defaults: " + str(prior))
-    if not args.server:
+    if not args.server and plan["institutionDomain"] != "localhost":
         print("Local host mapping (configure separately): " +
               plan.get("isolation", {}).get("bind", "127.0.0.1") + " " + plan["portalDomain"])
     print("NextID and module routes require independent acceptance.")
