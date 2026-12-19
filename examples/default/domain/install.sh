@@ -59,6 +59,14 @@ domain=$(sed -n 's/^NEXTLIFE_DOMAIN=//p' "$config")
 bind=$(sed -n 's/^NEXTLIFE_LISTEN_IP=//p' "$config")
 [[ "$state_id" =~ ^[0-9a-f]{32}$ ]] || { echo "Invalid private Compose bundle." >&2; exit 1; }
 [[ "$domain" =~ ^[a-z0-9.-]+$ && "$bind" =~ ^[0-9.]+$ ]] || { echo "Invalid generated host settings." >&2; exit 1; }
+core_only=false
+if [[ -f "$state/core-only.bundle" ]]; then
+  [[ "$project" =~ ^test-nextlife-session-[0-9a-f]{12}$ && "$bind" == 127.0.0.1 && "$domain" == *.test &&
+     -f "$state/network.override.yaml" && -f "$state/compose.stage1.yaml" ]] || {
+    echo "Core-only bundle is not an isolated loopback session." >&2; exit 2;
+  }
+  core_only=true
+fi
 guided_local=false
 if [[ ${NEXTSETUP_GUIDED_LOCAL:-0} == 1 && "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 &&
       -f "$state/compose.stage1.yaml" && -f "$state/guided-local-domain" &&
@@ -133,6 +141,13 @@ while IFS= read -r network; do
   fi
 done <<<"$networks"
 compose=(docker compose -p "$project" --env-file "$config" -f "$state/compose.yaml")
+if [[ "$core_only" == true ]]; then
+  audit_volume="${project}_audit_data"
+  if docker volume ls --filter "name=$audit_volume" --format '{{.Name}}' | grep -Fxq "$audit_volume"; then
+    owner=$(docker volume inspect --format '{{ index .Labels "org.nextlife.state" }}' "$audit_volume")
+    [[ "$owner" == "$state_id" ]] || { echo "Existing audit volume has different settings; no changes made." >&2; exit 1; }
+  fi
+fi
 if [[ -f "$state/compose.stage1.yaml" ]]; then
   [[ "$project" == test-nextlife-session-* && "$bind" == 127.0.0.1 && ( "$domain" == *.test || "$guided_local" == true ) ]] || exit 2
   compose+=(-f "$state/compose.stage1.yaml")
@@ -175,7 +190,20 @@ except (ValueError, AttributeError): sys.exit(1)' "$issuer"; then
     identity_ok=true
     if [[ "$identity_reported" == false ]]; then progress "identity passed"; identity_reported=true; fi
   fi
-  if [[ "$portal_ok" == true && "$identity_ok" == true ]]; then
+  backend_ok=true
+  if [[ "$core_only" == true ]]; then
+    backend_ok=false
+    if curl_https -fsS --noproxy '*' --max-time 4 --resolve "$portal:443:$bind" "https://$portal/api/nextlife/config" 2>/dev/null |
+         python3 -c 'import json,sys
+try: sys.exit(json.load(sys.stdin) != {"service":"nextlife","domain":sys.argv[1],"scope":"bootstrap"})
+except ValueError: sys.exit(1)' "$portal"; then
+      backend_ok=true
+    fi
+  fi
+  if [[ "$portal_ok" == true && "$identity_ok" == true && "$backend_ok" == true ]]; then
+    if [[ "$core_only" == true ]]; then
+      printf '%s\n' "NextLife Java bootstrap configuration verified through the local NextDesign gateway."
+    fi
     printf '%s\n' "HTTPS portal and NextID issuer verified locally: https://$portal"
     printf '%s\n' "Next: verify browser sign-in and sign-out; DNS is not verified by this check."
     exit 0

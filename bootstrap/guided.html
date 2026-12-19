@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/setup-summary.js" defer></script><script src="/guided.js" defer></script><script src="/remote-linux.js" defer></script>
+<title>NextSetup · Local installer</title><link rel="stylesheet" href="/guided.css"><script src="/guided-locales.js" defer></script><script src="/setup-summary.js" defer></script><script src="/module-cards.js" defer></script><script src="/guided.js" defer></script><script src="/remote-linux.js" defer></script>
 <main>
 <header><strong>NEXTLIFE · SETUP</strong><label><span id="language-label">Language</span> <select id="language" aria-label="Language"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="ku">Kurmancî</option><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label></header>
 <p id="steps-left"></p><h1 id="heading">Installation profile</h1>
@@ -63,6 +63,21 @@
 <p id="harran-source-links" hidden><a href="https://nextlife.harran.edu.tr/" target="_blank" rel="noopener" id="harran-source-portal">NextLife</a> · <a href="https://nextid.harran.edu.tr/" target="_blank" rel="noopener">NextID</a></p>
 <a id="harran-source-monitor" href="https://nextlife.harran.edu.tr/nextmonitor" target="_blank" rel="noopener" hidden>Open NextMonitor</a>
 <button id="institution-back" type="button">Back to profiles</button>
+</section>
+<section id="module-selection" hidden aria-labelledby="module-selection-title">
+<h2 id="module-selection-title">Choose modules</h2>
+<p id="module-address"></p>
+<h3 id="module-required-title">Required</h3>
+<p class="module-summary" id="module-summary" aria-live="polite"></p>
+<div id="module-required"></div>
+<fieldset>
+<legend id="module-recommended-title">Optional modules</legend>
+<div id="module-recommended"></div>
+</fieldset>
+<p id="module-selection-status" role="status"></p>
+<a id="open-twenty-core" hidden target="_blank" rel="noopener noreferrer">Open NextLife</a>
+<button id="review-modules" type="button" disabled>Review my selection</button>
+<button id="module-back" type="button">Back</button>
 </section>
 <section id="credentials" hidden>
 <p id="chosen-domain"></p>

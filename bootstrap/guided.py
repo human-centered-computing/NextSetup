@@ -1,6 +1,5 @@
 """Paired, local-only installer. Never exposed by the public planner."""
 import subprocess
-import io
 import ipaddress
 import json
 import os
@@ -13,15 +12,16 @@ from http.server import HTTPServer
 from harran_source import HarranSource, LazyHarranSource, PROFILE as HARRAN
 from urllib.parse import urlsplit, parse_qs
 
-from session import ROOT, Handler, command, environment, require_local_docker
+from session import ROOT, Handler, command, environment
+from module_selection import BLOCKER, review
 from stage_gate import StageGate
 from install_progress import InstallProgress
 from institution_preflight import institution_preflight
 from pilot_browser import available as browser_available, open_pilot
-from profile_catalog import DEFAULT_DOMAIN, DOMAIN, LOCALES, localized_catalog, public_catalog_snapshot
+from profile_catalog import DOMAIN, LOCALES, localized_catalog, public_catalog_snapshot
 
 sys.path.insert(0, str(ROOT / "examples" / "default" / "domain"))
-from prepare import prepare, private_network, read_operator
+from prepare import prepare, private_network
 sys.path.insert(0, str(ROOT / "examples" / "institution"))
 from resolve import resolve as resolve_institution
 
@@ -32,6 +32,7 @@ class GuidedHandler(Handler):
             return
         assets = {
             "/": ("guided.html", "text/html; charset=utf-8"),
+            "/module-cards.js": ("module-cards.js", "text/javascript; charset=utf-8"),
             "/guided.js": ("guided.js", "text/javascript; charset=utf-8"),
             "/remote-linux.js": ("remote-linux.js", "text/javascript; charset=utf-8"),
             "/setup-summary.js": ("setup-summary.js", "text/javascript; charset=utf-8"),
@@ -54,6 +55,8 @@ class GuidedHandler(Handler):
                 self.respond(503, {"error": "CATALOG_UNAVAILABLE"})
             else:
                 self.respond(200, catalog)
+        elif self.path == "/api/module-selection" and self._paired():
+            self.respond(200, review([]))
         elif route.path == "/api/institution-preflight" and self._paired():
             values = parse_qs(route.query, keep_blank_values=True)
             profiles = values.get("profile", [])
@@ -63,7 +66,7 @@ class GuidedHandler(Handler):
             if isinstance(source, LazyHarranSource) and profiles[0] == HARRAN and not source.available():
                 return self.respond(200, {"readiness": "NEXTCONFIG_UNAVAILABLE", "canStart": False})
             if source is not None and profiles[0] == HARRAN:
-                self.respond(200, {"readiness": "LOCAL_SOURCE_PREVIEW", "canStart": True,
+                self.respond(200, {"readiness": BLOCKER, "canStart": False,
                                    "harranSourceState": source.snapshot(),
                                    "harranProgress": source.progress_stage() if isinstance(source, HarranSource) else None})
             else:
@@ -89,25 +92,23 @@ class GuidedHandler(Handler):
         if not self._host() or self.headers.get("Origin") != origin or not self._paired():
             self.respond(403, {})
             return
-        if self.path == "/api/start-harran-source":
-            source = getattr(self.server, "harran_source", None)
-            if source is None:
-                return self.respond(404, {})
+        if self.path in {"/api/start", "/api/start-harran-source"}:
+            # Legacy presets install extra modules outside the selected scope.
+            # Reject even stale clients and never read or process their credentials.
+            self.close_connection = True
+            return self.respond(409, {"error": BLOCKER})
+        if self.path == "/api/module-selection":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
                     raise ValueError
-                approved = json.loads(self.rfile.read(length))
-                if (not isinstance(approved, dict) or set(approved) != {"profile", "approved", "username", "password"}
-                        or approved["profile"] != HARRAN or approved["approved"] is not True):
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict) or set(data) != {"requested"}:
                     raise ValueError
-                username, credential = read_operator(io.StringIO(json.dumps({"username": approved["username"], "password": approved["password"]})))
-                credentials = {"username": username, "credential": credential}
+                result = review(data["requested"])
             except (ValueError, UnicodeError):
-                return self.respond(422, {})
-            if self.server.gate.state() != "waiting" or not source.start(credentials):
-                return self.respond(409, {})
-            return self.respond(202, {"harranSourceState": "running"})
+                return self.respond(422, {"error": "INVALID_MODULE_SELECTION"})
+            return self.respond(200, result)
         if self.path in {"/api/open-pilot", "/api/confirm-browser-check"}:
             if (self.headers.get("Content-Length") != "2" or self.rfile.read(2) != b"{}"):
                 self.respond(422, {})
@@ -130,7 +131,7 @@ class GuidedHandler(Handler):
                 self.server.review = "confirmed"
             self.respond(200, {"review": self.server.review})
             return
-        if self.path not in {"/api/start", "/api/confirm"}:
+        if self.path != "/api/confirm":
             self.respond(404, {})
             return
         try:
@@ -138,26 +139,10 @@ class GuidedHandler(Handler):
             if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
                 raise ValueError
             raw = self.rfile.read(length).decode("utf-8")
-            if self.path == "/api/start":
-                source = getattr(self.server, "harran_source", None)
-                if self.server.gate.state() != "waiting" or (source is not None and source.snapshot() != "waiting"):
-                    self.respond(409, {})
-                    return
-                data = json.loads(raw)
-                if not isinstance(data, dict) or set(data) != {"domain", "username", "password"}:
-                    raise ValueError
-                domain = data.pop("domain")
-                if not isinstance(domain, str):
-                    raise ValueError
-                domain = domain.strip().lower() or DEFAULT_DOMAIN
-                if not DOMAIN.fullmatch(domain) or len(domain) > 244:
-                    raise ValueError
-                status = self.server.gate.start((domain, read_operator(io.StringIO(json.dumps(data)))))
-            else:
-                data = json.loads(raw)
-                if not isinstance(data, dict) or set(data) != {"opened"}:
-                    raise ValueError
-                status = self.server.gate.confirm(data["opened"])
+            data = json.loads(raw)
+            if not isinstance(data, dict) or set(data) != {"opened"}:
+                raise ValueError
+            status = self.server.gate.confirm(data["opened"])
         except (ValueError, UnicodeError):
             self.respond(422, {})
             return
@@ -195,7 +180,6 @@ def main():
     if args.harran_local_tls and not args.harran_local_config:
         parser.error("Local TLS reuse requires Harran development mode")
     env = environment()
-    require_local_docker(env)
     os.umask(0o077)
     directory = Path(tempfile.mkdtemp(prefix="nextsetup-guided-"))
     project = "test-nextlife-session-" + secrets.token_hex(6)

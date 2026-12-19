@@ -38,6 +38,8 @@ class BundleTests(unittest.TestCase):
                 '*nextlife.example.test:443:127.0.0.1*/health) echo ok;;\n'
                 '*nextid.example.test:443:127.0.0.1*/.well-known/openid-configuration)'
                 ' echo \'{"issuer":"https://nextid.example.test/realms/nextlife-local"}\';;\n'
+                '*nextlife.example.test:443:127.0.0.1*/api/nextlife/config)'
+                ' echo \'{"service":"nextlife","domain":"nextlife.example.test","scope":"bootstrap"}\';;\n'
                 '*) exit 2;;\nesac\n',
             )
             for stub in (docker, curl):
@@ -101,6 +103,52 @@ class BundleTests(unittest.TestCase):
             self.assertIn("name=test-nextlife-setup_identity_data", qa_commands)
             self.assertNotIn("hc-nextlife-domain", qa_commands)
             self.assertNotIn(" down ", qa_commands)
+
+            (state / "core-only.bundle").touch()
+            (state / "compose.stage1.yaml").touch()
+            core = subprocess.run(["bash", str(SCRIPT.with_name("install.sh")), str(state)],
+                                  env={**os.environ, "PATH": f"{bins}:" + os.environ["PATH"],
+                                       "DOCKER_TEST_LOG": str(log),
+                                       "NEXTLIFE_SETUP_PROJECT": "test-nextlife-session-0123456789ab"},
+                                  capture_output=True, text=True)
+            self.assertEqual(core.returncode, 0, core.stderr)
+            self.assertIn("Java bootstrap configuration verified", core.stdout)
+
+    def test_core_only_render_contains_five_products_and_no_admin_promotion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cert, key, state = [root / name for name in ("cert.pem", "key.pem", "state")]
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                            "-keyout", str(key), "-out", str(cert), "-subj", "/CN=nextlife.example.test",
+                            "-addext", "subjectAltName=DNS:nextlife.example.test,DNS:nextid.example.test"],
+                           capture_output=True, check=True)
+            cmd = [sys.executable, str(SCRIPT), "--core-only", "--operator-stdin", "--state", str(state),
+                   "--cert", str(cert), "--key", str(key), "--domain", "example.test",
+                   "--project", "test-nextlife-session-0123456789ab", "--network-cidr", "10.246.250.0/24"]
+            fixture = json.dumps({"username":"fixture-user","password":"Fixture-long-pass!89"})
+            result = subprocess.run(cmd, input=fixture, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((state / "core-only.bundle").exists())
+            self.assertTrue((state / "compose.stage1.yaml").exists())
+            compose = (state / "compose.yaml").read_text()
+            self.assertIn("nextlife-java@sha256:", compose)
+            self.assertEqual(compose.count("    image: "), 4) # Three products plus identity storage.
+            self.assertEqual(compose.count("    ports:"), 1)
+            self.assertNotIn("nextlog", compose) # The product belongs to the audited overlay.
+            overlay = (state / "compose.stage1.yaml").read_text()
+            self.assertEqual(overlay.count("    image: "), 3) # Two products and separate audit storage.
+            self.assertIn("nextrole@sha256:", overlay)
+            self.assertIn("nextlog@sha256:", overlay)
+            routes = (state / "gateway.conf").read_text()
+            self.assertIn("location = /api/nextlife/health", routes)
+            self.assertIn("location = /api/nextlife/config", routes)
+            self.assertNotIn("location /api/nextlife/", routes)
+            raw = (state / "realm.json").read_text()
+            self.assertNotIn("Fixture-long-pass!89", raw)
+            realm = json.loads(raw)
+            self.assertEqual(realm["users"][-1]["realmRoles"], ["nextid.view", "nextrole.view", "nextlog.audit.view"])
+            self.assertEqual(len(realm["clients"]), 2)
+            self.assertFalse(realm["clients"][0]["directAccessGrantsEnabled"])
 
     def test_stage_one_is_private_and_keeps_audit_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
