@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/local-bootstrap-preview]
   pull_request:
-    paths: [bootstrap/**, scripts/**, docs/index.html, docs/institution-command.js, examples/default/domain/**, examples/institution/**, .github/workflows/bootstrap-test.yml]
+    paths: [bootstrap/**, scripts/**, docs/index.html, docs/institution-command.js, examples/default/domain/**, examples/developer/**, examples/institution/**, .github/workflows/bootstrap-test.yml]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
           python3 -m unittest discover -s bootstrap
           python3 -m unittest discover -s scripts
           python3 -m unittest discover -s examples/default/domain
+          python3 -m unittest discover -s examples/developer
           python3 -m unittest discover -s examples/institution
       - name: Verify the paired host controller without Docker access
         run: |

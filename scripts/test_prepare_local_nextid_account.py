@@ -45,6 +45,23 @@ class LocalAccountSeedTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare.restore_self_service(source, "demo")
 
+    def test_developer_view_only_on_explicitly_selected_local_superadmin(self):
+        source = demo_realm()
+        user = source["users"][0]
+        user.update(username="superadmin", realmRoles=["nextlife.admin"])
+        default = prepare.restore_self_service(source, "superadmin")
+        self.assertNotIn("realm-management", default["users"][0]["clientRoles"])
+        result = prepare.restore_self_service(source, "superadmin", developer_admin_view=True)
+        self.assertEqual(result["users"][0]["clientRoles"]["realm-management"],
+                         ["view-realm", "view-users", "query-users"])
+        self.assertEqual(result["users"][1], source["users"][1])
+        self.assertEqual(prepare.restore_self_service(result, "superadmin", developer_admin_view=True), result)
+        with self.assertRaises(ValueError):
+            prepare.restore_self_service(source, "other", developer_admin_view=True)
+        user["realmRoles"] = []
+        with self.assertRaises(ValueError):
+            prepare.restore_self_service(source, "superadmin", developer_admin_view=True)
+
     def test_rejects_service_accounts_and_disabled_users(self):
         for settings in ({"serviceAccountClientId": "service"}, {"enabled": False}):
             source = demo_realm()

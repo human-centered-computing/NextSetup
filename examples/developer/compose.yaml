@@ -1,0 +1,56 @@
+services:
+  db:
+    image: docker.io/library/postgres@sha256:081f1bc7bd5e143dbb6e487b710bbc27712cdcfaced4c071b8e47349aa1b4171
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: nextid
+      POSTGRES_USER: nextid
+      POSTGRES_PASSWORD: ${NEXTLIFE_DEV_DB_PASSWORD:?Run prepare.py}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nextid", "-d", "nextid"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+    volumes: ["identity_dev:/var/lib/postgresql/data"]
+    networks: [data]
+  nextid:
+    image: ghcr.io/human-centered-computing/nextid@sha256:c5a46d47dc27b00d83bc063317ad8150f60831197d9a3a76462db81a1b6d0454
+    platform: linux/amd64
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/nextid
+      KC_DB_USERNAME: nextid
+      KC_DB_PASSWORD: ${NEXTLIFE_DEV_DB_PASSWORD:?Run prepare.py}
+      KC_HOSTNAME: ${NEXTLIFE_DEV_ORIGIN:?Run prepare.py}/id
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_SPI_THEME__DEFAULT: nextid
+      NEXTLIFE_DEV_USER_PASSWORD: ${NEXTLIFE_DEV_USER_PASSWORD:?Run prepare.py}
+    command: ["start", "--optimized", "--import-realm"]
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/nextlife-realm.json:ro
+    networks: [edge, data]
+  nextlife:
+    build:
+      context: ${NEXTLIFE_DEV_CORE:?Run prepare.py}
+    environment:
+      NEXTLIFE_DOMAIN: nextlife.localhost
+      NEXTLIFE_BACKEND_PORT: "8080"
+    networks: [edge]
+  portal:
+    build:
+      context: ${NEXTLIFE_DEV_DESIGN:?Run prepare.py}
+    ports:
+      - "127.0.0.1:${NEXTLIFE_DEV_PORT:?Run prepare.py}:80"
+    depends_on: [nextid, nextlife]
+    volumes:
+      - ./runtime-config.json:/usr/share/nginx/html/assets/runtime-config.json:ro
+      - ./developer-routes.conf:/etc/nginx/conf.d/developer-routes.conf:ro
+    networks: [edge]
+networks:
+  edge: {}
+  data: {internal: true}
+volumes:
+  identity_dev: {}

@@ -47,3 +47,7 @@ Kurulumu operatör başlatır: Planı kontrol ettikten sonra aynı komutu
 `--plan` olmadan çalıştırın. NextID girişi ve ek modüller, çekirdeğin
 HTTP yanıtından ayrı doğrulanır. Kurum/sunucu kurulumu bu HTTP profilini
 kullanmaz.
+
+## Local development
+
+[Prepare the localhost developer stack and test account](examples/developer/README.md). The development profile binds only to loopback and does not use shared or institutional credentials.
