@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NextSetup | Yerel Docker servisleri</title>
+  <link rel="stylesheet" href="/guided.css">
+  <script src="/services.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Yerel Docker servisleri</h1>
+    <p>Kurulu modülleri yönet. Başlatma bir imaj indirmez; durdurma veri birimlerini silmez.</p>
+  </header>
+  <p id="message" role="status">Kurulu servisler denetleniyor…</p>
+  <button id="refresh" type="button">Durumu güncelle</button>
+  <table>
+    <caption>Yerel NextLife modülleri</caption>
+    <thead><tr><th scope="col">Modül</th><th scope="col">Docker durumu</th><th scope="col">İşlem</th></tr></thead>
+    <tbody id="services"></tbody>
+  </table>
+  <noscript>Servisleri yönetmek için JavaScript gerekir.</noscript>
+</main>
+</body>
+</html>
