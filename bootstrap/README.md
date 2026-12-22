@@ -39,3 +39,20 @@ anahtarını veya kodunu sihirbaza, GitHub’a ya da bir yapay zekâya vermeyin.
 Sonra yalnız beklediğiniz modüllerin açıldığını kontrol edin. Örneğin
 NextRole okuyabilen bir hesabın NextNotify gelen kutusuna girebilmesi için
 ayrıca bildirim okuma izni gerekir.
+
+
+## Kurulu yerel Docker servislerini yönetme
+
+`python3 bootstrap/guided.py --manage-existing` yalnız Docker çalıştırıcısının bulunduğu makinede, tarayıcıya açık bir Docker soketi olmadan, geçici bir loopback eşleştirme oturumu açar. Yazılan özel adresi paylaşmayın; 30 dakika sonra kapanır. Bu kip başlarken kurulu servisleri yalnız okur ve kurulum/indirme yapmaz. Birden çok çekirdek bulunursa yalnız doğrulanmış yerel proje adıyla `--project` kullanılabilir.
+
+- Servis durumu yalnız kayıtlı Compose modülleri için doğrulanır; bilinmeyen kayıtlar “Durdu” sayılmaz.
+- **Başlat**, var olan modül konteynerlerini ve yalnız kendi veri bağımlılığını başlatır; varsa Docker sağlık kontrolünü bekler. Kurmaz, imaj çekmez ve konteyner oluşturmaz.
+- **Durdur**, ayrı onaydan sonra yalnız durdurulabilir uygulama konteynerini durdurur. Çekirdek, veri servisleri ve paylaşılan/korunan bağımlılıklar durdurulmaz. Bu ilk pilotta NextSupport, NextDeveloper ve NextContribution durdurulabilir.
+- Bir düğmeye işaret eden bağlantı yalnız düğmeyi seçer. Bağlantıyı açmak hiçbir işlem çalıştırmaz. NextLife geçidi üzerinden Docker komutu veya özel eşleştirme anahtarı aktarılmaz.
+
+
+### NextCatalog kaynak ayrımı
+
+- [`setup-catalog.json`](https://github.com/human-centered-computing/NextCatalog/blob/main/setup-catalog.json): kurulum profilleri ve ülke/kurum seçimi. Modül listesi değildir.
+- [`module-catalog.json`](https://github.com/human-centered-computing/NextCatalog/blob/main/module-catalog.json): NextDesign’ın NextSetup Modül Dizini’nde gösterdiği depo, kategori ve kurulum rolü kayıtları. Çekirdek/Kabuk/Tavsiye Edilen etiketleri katalog metadata’sıdır; kurulu olma, çalışma veya doğrulanmış imaj durumu değildir.
+- Kurulumun ürettiği `assets/module-catalog.json`: yalnız o kurulumun kurum, yönlendirme ve gezinti ayarları. Tasarım kabuğunun çalışma zamanı girdisidir; Modül Dizini’ne yedek veri kaynağı olarak kullanılmaz.

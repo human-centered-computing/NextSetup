@@ -51,3 +51,5 @@ kullanmaz.
 ## Local development
 
 [Prepare the localhost developer stack and test account](examples/developer/README.md). The development profile binds only to loopback and does not use shared or institutional credentials.
+
+[NextGithub connection and authorization rules (Turkish)](docs/GITHUB-INTEGRATION.tr.md)

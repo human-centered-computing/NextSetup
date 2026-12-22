@@ -184,6 +184,10 @@ def available_pilot_network(env):
     return choose_pilot_network(used)
 
 def main():
+    if sys.argv[1:2] == ["--manage-existing"]:
+        from service_control import main as manage
+        sys.argv.pop(1)
+        return manage()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-catalog", type=Path, help="Private catalog fixture for an isolated local test")
     parser.add_argument("--harran-local-config", type=Path, help="Opt-in: clean, reviewed private NextConfig checkout")
